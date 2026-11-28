@@ -1,0 +1,423 @@
+# Interactions of vendor-connectivity (STANDARD.md Part B): every call this
+# context MAKES (technology + operation + business) and every event it consumes.
+#
+# vendor-connectivity's application layer has ONE use-case type, `Service`
+# (internal/application/usecases/service.go), with one method per command, query
+# and consumer policy. Every `useCase: Service` below therefore names the
+# method in the comment above it and in its id.
+#
+# Outbound rest: five calls, one per distinct neighbour operation
+# (internal/adapters/outbound/httpclient): node-topology registerNode and
+# declareOperationalProfile, offer-availability applyInventoryFeed and
+# node-performance getScorecard and shipping-and-tracking issueLabel.
+# No mcp / a2a calls to a sibling. Events leave through the transactional outbox
+# drained by the cmd/api relay.
+apiVersion: warehouse/interactions/v1
+application: ../application.yaml
+
+interactions:
+
+  # --- Service.OnboardVendor
+  - id: onboard-vendor-publish-vendor-onboarded
+    technology: event.publish
+    operation:
+      asset: vendor-connectivity/asyncapi
+      id: publishVendorConnectivityEvents
+      effect: write
+      event: { channel: retailnetwork.vendor-connectivity.events, type: com.retailnetwork.partner.vendor-connectivity.vendoraccount.VendorOnboarded }
+    business:
+      capability: vendor.account
+      process: vendor-onboarding
+      useCase: Service
+      triggers:
+        - { kind: api, via: rest, ref: onboardVendor, actor: "human:network-partner-manager" }
+      purpose: Announce that a VendorAccount was onboarded ACTIVE with its acknowledgement window.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- Service.SuspendVendor
+  - id: suspend-vendor-publish-vendor-suspended
+    technology: event.publish
+    operation:
+      asset: vendor-connectivity/asyncapi
+      id: publishVendorConnectivityEvents
+      effect: write
+      event: { channel: retailnetwork.vendor-connectivity.events, type: com.retailnetwork.partner.vendor-connectivity.vendoraccount.VendorSuspended }
+    business:
+      capability: vendor.account
+      process: vendor-suspension
+      useCase: Service
+      triggers:
+        - { kind: api, via: rest, ref: suspendVendor, actor: "human:network-partner-manager" }
+      purpose: Announce that a VendorAccount was suspended (its writes are refused until reinstated, G30).
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- Service.ReinstateVendor
+  - id: reinstate-vendor-publish-vendor-reinstated
+    technology: event.publish
+    operation:
+      asset: vendor-connectivity/asyncapi
+      id: publishVendorConnectivityEvents
+      effect: write
+      event: { channel: retailnetwork.vendor-connectivity.events, type: com.retailnetwork.partner.vendor-connectivity.vendoraccount.VendorReinstated }
+    business:
+      capability: vendor.account
+      process: vendor-suspension
+      useCase: Service
+      triggers:
+        - { kind: api, via: rest, ref: reinstateVendor, actor: "human:network-partner-manager" }
+      purpose: Announce that a suspended VendorAccount is ACTIVE again (G30).
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- Service.IssueOnRelease (consumer policy)
+  - id: issue-on-release-publish-purchase-order-issued
+    technology: event.publish
+    operation:
+      asset: vendor-connectivity/asyncapi
+      id: publishVendorConnectivityEvents
+      effect: write
+      event: { channel: retailnetwork.vendor-connectivity.events, type: com.retailnetwork.partner.vendor-connectivity.purchaseorder.PurchaseOrderIssued }
+    business:
+      capability: purchase-order.issuance
+      process: purchase-order-issuance
+      useCase: Service
+      triggers:
+        - { kind: event, ref: com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentReleasedToNode, actor: system }
+      purpose: Announce a PurchaseOrder issued to a vendor node when order-sourcing released fulfillment to it (policy IssueOnRelease).
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- Service.ProcessSubmission (driven by ProcessDueSubmissions, the submission processor loop)
+  - id: process-submission-publish-purchase-order-accepted
+    technology: event.publish
+    operation:
+      asset: vendor-connectivity/asyncapi
+      id: publishVendorConnectivityEvents
+      effect: write
+      event: { channel: retailnetwork.vendor-connectivity.events, type: com.retailnetwork.partner.vendor-connectivity.purchaseorder.PurchaseOrderAccepted }
+    business:
+      capability: purchase-order.acknowledgement
+      process: purchase-order-acknowledgement
+      useCase: Service
+      triggers:
+        - { kind: schedule, ref: submission processor, actor: system }
+      purpose: Announce that the vendor accepted the purchase order in full once its acknowledgement transaction ended SUCCESS.
+      criticality: best-effort
+      onFailure: outbox-retry
+  - id: process-submission-publish-purchase-order-rejected
+    technology: event.publish
+    operation:
+      asset: vendor-connectivity/asyncapi
+      id: publishVendorConnectivityEvents
+      effect: write
+      event: { channel: retailnetwork.vendor-connectivity.events, type: com.retailnetwork.partner.vendor-connectivity.purchaseorder.PurchaseOrderRejected }
+    business:
+      capability: purchase-order.acknowledgement
+      process: purchase-order-acknowledgement
+      useCase: Service
+      triggers:
+        - { kind: schedule, ref: submission processor, actor: system }
+      purpose: Announce that the vendor rejected the purchase order once its REJECT acknowledgement transaction ended SUCCESS.
+      criticality: best-effort
+      onFailure: outbox-retry
+  - id: process-submission-publish-vendor-shipment-confirmed
+    technology: event.publish
+    operation:
+      asset: vendor-connectivity/asyncapi
+      id: publishVendorConnectivityEvents
+      effect: write
+      event: { channel: retailnetwork.vendor-connectivity.events, type: com.retailnetwork.partner.vendor-connectivity.purchaseorder.VendorShipmentConfirmed }
+    business:
+      capability: purchase-order.shipment
+      process: shipment-confirmation
+      useCase: Service
+      triggers:
+        - { kind: schedule, ref: submission processor, actor: system }
+      purpose: Announce that the vendor shipped the purchase order once its shipment-confirmation transaction ended SUCCESS.
+      criticality: best-effort
+      onFailure: outbox-retry
+  - id: process-submission-publish-submission-processed
+    technology: event.publish
+    operation:
+      asset: vendor-connectivity/asyncapi
+      id: publishVendorConnectivityEvents
+      effect: write
+      event: { channel: retailnetwork.vendor-connectivity.events, type: com.retailnetwork.partner.vendor-connectivity.submission.SubmissionProcessed }
+    business:
+      capability: transaction.submission
+      process: submission-processing
+      useCase: Service
+      triggers:
+        - { kind: schedule, ref: submission processor, actor: system }
+      purpose: Announce the SUCCESS or FAILURE outcome of a vendor transaction (Submission) the vendor reconciles.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- Service.ExpireUnacknowledged (expiry sweeper loop)
+  - id: expire-unacknowledged-publish-purchase-order-expired
+    technology: event.publish
+    operation:
+      asset: vendor-connectivity/asyncapi
+      id: publishVendorConnectivityEvents
+      effect: write
+      event: { channel: retailnetwork.vendor-connectivity.events, type: com.retailnetwork.partner.vendor-connectivity.purchaseorder.PurchaseOrderExpired }
+    business:
+      capability: purchase-order.acknowledgement
+      process: purchase-order-expiry
+      useCase: Service
+      triggers:
+        - { kind: schedule, ref: expiry sweeper, actor: system }
+      purpose: Announce that an ISSUED purchase order passed ackBy without an acknowledgement and EXPIRED (policy ExpireUnacknowledged).
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- Service.CancelOnSourcingCancel (consumer policy; analytics channel only)
+  - id: cancel-on-sourcing-cancel-publish-purchase-order-cancelled-analytics
+    technology: event.publish
+    operation:
+      asset: vendor-connectivity/asyncapi
+      id: publishVendorConnectivityAnalytics
+      effect: write
+      event: { channel: retailnetwork.vendor-connectivity.analytics, type: com.retailnetwork.partner.vendor-connectivity.purchaseorder.PurchaseOrderCancelled }
+    business:
+      capability: purchase-order.cancellation
+      process: purchase-order-cancellation
+      useCase: Service
+      triggers:
+        - { kind: event, ref: com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentCancelled, actor: system }
+      purpose: Analytics-only fact that an ISSUED purchase order was cancelled because order-sourcing cancelled the fulfillment (policy CancelOnSourcingCancel).
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- Service.CancelOnReleaseWithdrawn (consumer policy; analytics channel only)
+  - id: cancel-on-release-withdrawn-publish-purchase-order-cancelled-analytics
+    technology: event.publish
+    operation:
+      asset: vendor-connectivity/asyncapi
+      id: publishVendorConnectivityAnalytics
+      effect: write
+      event: { channel: retailnetwork.vendor-connectivity.analytics, type: com.retailnetwork.partner.vendor-connectivity.purchaseorder.PurchaseOrderCancelled }
+    business:
+      capability: purchase-order.cancellation
+      process: purchase-order-cancellation
+      useCase: Service
+      triggers:
+        - { kind: event, ref: com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentReleaseWithdrawn, actor: system }
+      purpose: Analytics-only fact that an ISSUED purchase order was cancelled because its release was withdrawn (policy CancelOnReleaseWithdrawn, ADR 0013).
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- Service.SubmitInboundReceipt
+  - id: submit-inbound-receipt-publish-inbound-receipt-submitted
+    technology: event.publish
+    operation:
+      asset: vendor-connectivity/asyncapi
+      id: publishVendorConnectivityEvents
+      effect: write
+      event: { channel: retailnetwork.vendor-connectivity.events, type: com.retailnetwork.partner.vendor-connectivity.inboundreceipt.InboundReceiptSubmitted }
+    business:
+      capability: inbound.receipt
+      process: inbound-receipt-submission
+      useCase: Service
+      triggers:
+        - { kind: api, via: rest, ref: submitInboundReceipt, actor: "human:vendor-integrator" }
+      purpose: Announce the vendor node's receipt of an inbound shipment (cartons and quantities) when the receipt is accepted.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- Service.SubmitReturnOutcome
+  - id: submit-return-outcome-publish-vendor-return-outcome-submitted
+    technology: event.publish
+    operation:
+      asset: vendor-connectivity/asyncapi
+      id: publishVendorConnectivityEvents
+      effect: write
+      event: { channel: retailnetwork.vendor-connectivity.events, type: com.retailnetwork.partner.vendor-connectivity.returnoutcome.VendorReturnOutcomeSubmitted }
+    business:
+      capability: returns.outcome
+      process: return-outcome-submission
+      useCase: Service
+      triggers:
+        - { kind: api, via: rest, ref: submitReturnOutcome, actor: "human:vendor-integrator" }
+      purpose: Announce the vendor node's outcome of an authorized return (restockable and unsellable quantities) when the outcome is accepted.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- Service.ProcessSubmission -> neighbours (NODE_REGISTRATION, NODE_PROFILE, INVENTORY submissions)
+  - id: process-submission-call-register-node
+    technology: rest
+    operation:
+      asset: node-topology/openapi
+      id: registerNode
+      effect: write
+      rest: { method: POST, path: "/nodes" }
+    business:
+      capability: node.registration
+      process: vendor-node-registration
+      useCase: Service
+      triggers:
+        - { kind: schedule, ref: submission processor, actor: system }
+      purpose: Register the vendor's node (operator VENDOR) in node-topology when a NODE_REGISTRATION submission is processed.
+      criticality: degradable
+      onFailure: the submission stays PROCESSING and is retried until SUBMISSION_MAX_ATTEMPTS, then the transaction FAILS with ErrUpstreamUnavailable
+  - id: process-submission-call-declare-operational-profile
+    technology: rest
+    operation:
+      asset: node-topology/openapi
+      id: declareOperationalProfile
+      effect: write
+      rest: { method: PUT, path: "/nodes/{nodeId}/operational-profile" }
+    business:
+      capability: node.profile
+      process: vendor-node-profile-declaration
+      useCase: Service
+      triggers:
+        - { kind: schedule, ref: submission processor, actor: system }
+      purpose: Relay the vendor's node operational profile (hours, handling time, cutoffs, throughput cap) to node-topology when a NODE_PROFILE submission is processed.
+      criticality: degradable
+      onFailure: the submission stays PROCESSING and is retried until SUBMISSION_MAX_ATTEMPTS, then the transaction FAILS with ErrUpstreamUnavailable
+  - id: process-submission-call-apply-inventory-feed
+    technology: rest
+    operation:
+      asset: offer-availability/openapi
+      id: applyInventoryFeed
+      effect: write
+      rest: { method: POST, path: "/inventory-feeds" }
+    business:
+      capability: inventory.feed
+      process: vendor-inventory-feed
+      useCase: Service
+      triggers:
+        - { kind: schedule, ref: submission processor, actor: system }
+      purpose: Relay the vendor's inventory feed to offer-availability (feedId doubles as Idempotency-Key) when an INVENTORY submission is processed.
+      criticality: degradable
+      onFailure: the submission stays PROCESSING and is retried until SUBMISSION_MAX_ATTEMPTS, then the transaction FAILS with ErrUpstreamUnavailable
+
+  # --- Service.RequestLabel
+  - id: request-label-call-issue-label
+    technology: rest
+    operation:
+      asset: shipping-and-tracking/openapi
+      id: issueLabel
+      effect: write
+      rest: { method: POST, path: "/labels" }
+    business:
+      capability: shipping.label
+      process: shipping-label-request
+      useCase: Service
+      triggers:
+        - { kind: api, via: rest, ref: requestLabel, actor: "human:vendor-integrator" }
+      purpose: Ask shipping-and-tracking to issue a label for each missing package of an ACCEPTED purchase order (deterministic Idempotency-Key per package).
+      criticality: blocking
+      onFailure: the vendor gets an upstream error and no label for the remaining packages; labels already issued are kept and a retry resumes (A19)
+
+  # --- Service.GetScorecard
+  - id: get-scorecard-call-get-scorecard
+    technology: rest
+    operation:
+      asset: node-performance/openapi
+      id: getScorecard
+      effect: read
+      rest: { method: GET, path: "/scorecards/{nodeId}" }
+    business:
+      capability: node.scorecard
+      process: node-scorecard-read
+      useCase: Service
+      triggers:
+        - { kind: api, via: rest, ref: getScorecard, actor: "human:vendor-integrator" }
+        - { kind: api, via: mcp, ref: get_node_scorecard, actor: "agent:mcp-client" }
+        - { kind: api, via: a2a, ref: get_node_scorecard, actor: "agent:a2a-client" }
+      purpose: Relay the node's performance scorecard windows from node-performance to the vendor that owns the node.
+      criticality: blocking
+      onFailure: the read fails with an upstream error and the vendor sees no scorecard; a 404 becomes not-found
+
+subscriptions:
+
+  - id: consume-node-topology-receive-node-topology-events
+    operation:
+      asset: node-topology/asyncapi
+      id: publishNodeTopologyEvents
+      consumerOperation: receiveNodeTopologyEvents
+      event:
+        channel: retailnetwork.node-topology.events
+        types:
+          - com.retailnetwork.logistics.node-topology.node.NodeRegistered
+          - com.retailnetwork.logistics.node-topology.node.NodeOperationalProfileDeclared
+          - com.retailnetwork.logistics.node-topology.node.NodeActivated
+          - com.retailnetwork.logistics.node-topology.node.NodeSuspended
+          - com.retailnetwork.logistics.node-topology.node.NodeRetired
+    business:
+      capability: node.vendor-node-view
+      process: vendor-node-tracking
+      projection: NodeViewRepository
+      purpose: Keep VendorNodeView current (node registered, profile handling time for ackBy, status active/suspended/retired) so purchase orders are issued only to known VENDOR nodes.
+
+  - id: consume-offer-availability-receive-offer-availability-events
+    operation:
+      asset: offer-availability/asyncapi
+      id: publishOfferAvailabilityEvents
+      consumerOperation: receiveOfferAvailabilityEvents
+      event:
+        channel: retailnetwork.offer-availability.events
+        types:
+          - com.retailnetwork.commerce.offer-availability.listing.ListingCreated
+          - com.retailnetwork.commerce.offer-availability.catalogitem.CatalogItemPackagingDeclared
+          - com.retailnetwork.commerce.offer-availability.catalogitem.CatalogItemPackLevelRetired
+    business:
+      capability: inventory.listing-and-packaging-view
+      process: listing-and-packaging-tracking
+      useCases: [Service]
+      purpose: Keep ListingView (listing to node, to reject feed lines of another node) and CatalogPackagingView (declared and retired pack levels shown on purchase orders and inbound shipments) current (Service.OnListingCreated, OnPackagingDeclared, OnPackLevelRetired).
+
+  - id: consume-seller-inbound-receive-seller-inbound-events
+    operation:
+      asset: seller-inbound/asyncapi
+      id: publishSellerInboundEvents
+      consumerOperation: receiveSellerInboundEvents
+      event:
+        channel: retailnetwork.seller-inbound.events
+        types:
+          - com.retailnetwork.partner.seller-inbound.inboundshipment.InboundShipmentLabelled
+          - com.retailnetwork.partner.seller-inbound.inboundshipment.InboundShipmentShipped
+          - com.retailnetwork.partner.seller-inbound.inboundshipment.InboundShipmentReceived
+    business:
+      capability: inbound.shipment-view
+      process: inbound-shipment-tracking
+      projection: InboundShipmentViewRepository
+      purpose: Keep InboundShipmentView current so a vendor polls only SHIPPED shipments with a manifest and receipts are judged against it.
+
+  - id: consume-customer-returns-receive-customer-returns-events
+    operation:
+      asset: customer-returns/asyncapi
+      id: publishCustomerReturnsEvents
+      consumerOperation: receiveCustomerReturnsEvents
+      event:
+        channel: retailnetwork.customer-returns.events
+        types:
+          - com.retailnetwork.commerce.customer-returns.returnauthorization.ReturnAuthorized
+          - com.retailnetwork.commerce.customer-returns.returnauthorization.ReturnLabelIssued
+          - com.retailnetwork.commerce.customer-returns.returnauthorization.ReturnCancelled
+    business:
+      capability: returns.advice-view
+      process: return-advice-tracking
+      projection: ReturnAdviceViewRepository
+      purpose: Keep ReturnAdviceView current (authorized, label tracking number, cancelled), attributed to the operator vendor of the destination node, so vendors poll return advices (ADR 0014).
+
+  - id: consume-order-sourcing-receive-order-sourcing-events
+    operation:
+      asset: order-sourcing/asyncapi
+      id: publishOrderSourcingEvents
+      consumerOperation: receiveOrderSourcingEvents
+      event:
+        channel: retailnetwork.order-sourcing.events
+        types:
+          - com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentReleasedToNode
+          - com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentCancelled
+          - com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentReleaseWithdrawn
+    business:
+      capability: purchase-order.issuance
+      process: purchase-order-issuance
+      useCases: [Service]
+      purpose: Issue a purchase order when fulfillment is released to a VENDOR node (IssueOnRelease) and cancel the ISSUED order when the fulfillment is cancelled or its release withdrawn (CancelOnSourcingCancel, CancelOnReleaseWithdrawn).

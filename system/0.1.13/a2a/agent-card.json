@@ -1,0 +1,65 @@
+{
+  "supportedInterfaces": [
+    {
+      "url": "http://vendor-connectivity-a2a.warehouse-systems.svc.cluster.local:8093/",
+      "protocolBinding": "JSONRPC",
+      "protocolVersion": "1.0"
+    }
+  ],
+  "capabilities": {
+    "pushNotifications": false,
+    "streaming": false
+  },
+  "defaultInputModes": [
+    "application/json",
+    "text/plain"
+  ],
+  "defaultOutputModes": [
+    "application/json",
+    "text/plain"
+  ],
+  "description": "Vendor Connectivity agent of the retail network: the read-only Open Host Service for vendors that operate fulfilment nodes. It answers where one purchase order released to a vendor stands (state, windows, lines, acknowledgement, labels, tracking) and how one of the vendor's nodes is performing (rolling scorecards relayed from node-performance). It never changes anything: acknowledgements, inventory feeds, shipment confirmations and label requests are REST operations, and facts leave as CloudEvents on Kafka.",
+  "name": "vendor-connectivity",
+  "provider": {
+    "organization": "IQVO",
+    "url": "https://github.com/IQVO/vendor-connectivity"
+  },
+  "skills": [
+    {
+      "description": "Read one purchase order released to a vendor, by vendorId and poNumber: state (ISSUED, ACK_PROCESSING, ACCEPTED, REJECTED, EXPIRED, SHIPMENT_PROCESSING, SHIPPED or CANCELLED), nodeId, the windows (issuedAt, requiredShipBy, ackBy), the lines (lineNo, listingId, quantity) and, once they exist, the acknowledgement, the labels, the tracking numbers and shippedAt. Never a ship-to address, an orderId or a delivery promise. Answers a 404 problem for an unknown vendor or order and for an order of another vendor (node-not-owned-by-vendor). Persists nothing.",
+      "examples": [
+        "{\"skill\":\"get_purchase_order\",\"arguments\":{\"vendorId\":\"vend-south-1\",\"poNumber\":\"PO-9a1b-0001\"}}"
+      ],
+      "id": "get_purchase_order",
+      "inputModes": [
+        "application/json"
+      ],
+      "name": "Check where one purchase order stands",
+      "tags": [
+        "vendor",
+        "purchase-order",
+        "read",
+        "authority:L1"
+      ]
+    },
+    {
+      "description": "Read a vendor node's rolling scorecards, by vendorId and nodeId, relayed live from the node-performance context: per window (7d, 30d, 90d) the grade, on-time handover rate, late acknowledgement rate, reject rate, expiry rate, promise-kept rate and feed freshness p95, with the observation count. The node must belong to the vendor. Answers a 404 problem for an unknown vendor, a node of another vendor or a node without a scorecard yet, and a 503/502 problem when node-performance is unavailable or refuses. Persists nothing.",
+      "examples": [
+        "{\"skill\":\"get_node_scorecard\",\"arguments\":{\"vendorId\":\"vend-south-1\",\"nodeId\":\"node-76c2\"}}"
+      ],
+      "id": "get_node_scorecard",
+      "inputModes": [
+        "application/json"
+      ],
+      "name": "Read how one vendor node is performing",
+      "tags": [
+        "vendor",
+        "node",
+        "scorecard",
+        "read",
+        "authority:L1"
+      ]
+    }
+  ],
+  "version": "1.0.0"
+}
