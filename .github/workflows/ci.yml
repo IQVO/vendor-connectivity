@@ -261,7 +261,7 @@ jobs:
         run: |
           npm ci
           echo "### knip (web/)" >> "$GITHUB_STEP_SUMMARY"
-          npx knip --no-exit-code | tee -a "$GITHUB_STEP_SUMMARY" || true
+          npx knip@6.50.0 --no-exit-code | tee -a "$GITHUB_STEP_SUMMARY" || true
       - name: Coverage quality — high-coverage functions with a surviving mutant
         run: |
           go test ./internal/domain/... -coverprofile=/tmp/cov.out -covermode=atomic
@@ -690,6 +690,7 @@ jobs:
           load: true
           tags: "vendor-connectivity:scan"
           cache-from: type=gha
+          no-cache-filters: runtime
           cache-to: type=gha,mode=max
       - name: Trivy scan (SARIF, always uploaded)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -749,6 +750,7 @@ jobs:
             ghcr.io/iqvo/vendor-connectivity:latest
             ghcr.io/iqvo/vendor-connectivity:${{ env.SHORT_SHA }}
           cache-from: type=gha
+          no-cache-filters: runtime
           cache-to: type=gha,mode=max
       - name: Install cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
