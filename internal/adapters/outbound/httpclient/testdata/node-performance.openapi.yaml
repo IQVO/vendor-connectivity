@@ -29,6 +29,11 @@ servers:
 tags:
   - name: Scorecards
     description: A node's measured performance over a rolling window, with a grade (aggregate NodeScorecard).
+  - name: Reports
+    description: >-
+      Read-only analytics reports (ADR 0014), served by cmd/np-reports on its own port from the separate analytical
+      database the projector feeds from this context's own two topics. Days are UTC calendar days; from and to are
+      inclusive dates. Ids, codes, rates, counts and instants only: no free text.
 paths:
   /scorecards/{nodeId}:
     get:
@@ -157,6 +162,144 @@ paths:
                 title: Internal server error
                 status: 500
                 detail: an unexpected error occurred
+  /reports/scorecard-history:
+    servers:
+      - url: http://localhost:8092
+    get:
+      tags: [Reports]
+      operationId: getScorecardHistoryReport
+      x-pagination-exempt: report
+      summary: Scorecard history per node, window and UTC day
+      description: >-
+        Per node, window and UTC day, the LAST scorecard of the day (the aggregate keeps only the latest): grade,
+        provisional, the five rates, feedFreshnessP95Minutes, observations, updates (scorecards raised that day),
+        previousGrade and gradeChanged, so grade drift is visible. previousGrade is the grade of the row before in
+        the same node and window, the newest one before the range included. rejectRate per node over time is the
+        measure the stock-consequence work prices. The rates of a PROVISIONAL scorecard are reported as published
+        and flagged provisional. A rate that is not a finite number is an explicit null. Days with no scorecard
+        are omitted. The response carries the projection's freshness.
+      parameters:
+        - $ref: '#/components/parameters/ReportFrom'
+        - $ref: '#/components/parameters/ReportTo'
+        - $ref: '#/components/parameters/ReportNodeId'
+        - $ref: '#/components/parameters/ReportWindow'
+      responses:
+        '200':
+          description: The report for the range.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScorecardHistoryReport'
+        '400':
+          $ref: '#/components/responses/InvalidReport'
+        '500':
+          $ref: '#/components/responses/ReportProblem'
+  /reports/grade-mix:
+    servers:
+      - url: http://localhost:8092
+    get:
+      tags: [Reports]
+      operationId: getGradeMixReport
+      x-pagination-exempt: report
+      summary: Nodes per grade per UTC day (30d window)
+      description: >-
+        Per UTC day up to today, for the 30d window, the nodes per grade (A, B, C, D, PROVISIONAL and
+        UNRECOGNISED for a grade added later) at the end of the day: a node that did not change that day keeps its
+        grade. provisionalShare is the PROVISIONAL nodes over the nodes of the day. A day with no node known yet
+        has no row.
+      parameters:
+        - $ref: '#/components/parameters/ReportFrom'
+        - $ref: '#/components/parameters/ReportTo'
+      responses:
+        '200':
+          description: The report for the range.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GradeMixReport'
+        '400':
+          $ref: '#/components/responses/InvalidReport'
+        '500':
+          $ref: '#/components/responses/ReportProblem'
+  /reports/tier-eligibility:
+    servers:
+      - url: http://localhost:8092
+    get:
+      tags: [Reports]
+      operationId: getTierEligibilityReport
+      x-pagination-exempt: report
+      summary: Fast-tier suspensions and reinstatements per UTC day
+      description: >-
+        Per UTC day and fast tier (SAME_DAY, NEXT_DAY), the suspensions (NodeTierEligibilityChanged with eligible =
+        false) and the reinstatements, and, as of now whatever the range, the nodes known to the read side and per
+        tier how many are eligible and ineligible (a node that never flipped is eligible: the asyncapi rule). Days
+        with no flip are omitted.
+      parameters:
+        - $ref: '#/components/parameters/ReportFrom'
+        - $ref: '#/components/parameters/ReportTo'
+        - $ref: '#/components/parameters/ReportNodeId'
+        - $ref: '#/components/parameters/ReportTier'
+      responses:
+        '200':
+          description: The report for the range.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TierEligibilityReport'
+        '400':
+          $ref: '#/components/responses/InvalidReport'
+        '500':
+          $ref: '#/components/responses/ReportProblem'
+  /reports/threshold-breaches:
+    servers:
+      - url: http://localhost:8092
+    get:
+      tags: [Reports]
+      operationId: getThresholdBreachesReport
+      x-pagination-exempt: report
+      summary: Threshold breaches per metric and UTC day
+      description: >-
+        Per UTC day and metric, the NodeThresholdBreached count, the nodes affected, the five nodes with most
+        breaches (ties by node id) and the breaches of the others, so the total is exact. A metric outside the
+        asyncapi enum is counted as UNRECOGNISED. The breach carries no instant, so its day is the CloudEvents
+        time.
+      parameters:
+        - $ref: '#/components/parameters/ReportFrom'
+        - $ref: '#/components/parameters/ReportTo'
+        - $ref: '#/components/parameters/ReportNodeId'
+        - $ref: '#/components/parameters/ReportMetric'
+      responses:
+        '200':
+          description: The report for the range.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThresholdBreachesReport'
+        '400':
+          $ref: '#/components/responses/InvalidReport'
+        '500':
+          $ref: '#/components/responses/ReportProblem'
+  /reports/freshness:
+    servers:
+      - url: http://localhost:8092
+    get:
+      tags: [Reports]
+      operationId: getReportFreshness
+      x-pagination-exempt: report
+      summary: How far the analytics projection is behind
+      description: >-
+        asOf is the CloudEvents time of the newest event the projector applied; lagSeconds is now minus asOf, never
+        negative. Both are null until the first event. One endpoint for every report: they all read the same
+        projection.
+      responses:
+        '200':
+          description: The projection's freshness.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportFreshness'
+        '500':
+          $ref: '#/components/responses/ReportProblem'
 components:
   parameters:
     Limit:
@@ -187,6 +330,75 @@ components:
         maxLength: 64
         pattern: '^[A-Za-z0-9][A-Za-z0-9._-]*$'
         example: N-0042
+    ReportFrom:
+      name: from
+      in: query
+      required: false
+      description: First UTC day (YYYY-MM-DD, inclusive). Default 29 days before `to`. At most 366 days from `from` to `to`.
+      schema:
+        type: string
+        format: date
+    ReportTo:
+      name: to
+      in: query
+      required: false
+      description: Last UTC day (YYYY-MM-DD, inclusive). Default today (UTC).
+      schema:
+        type: string
+        format: date
+    ReportNodeId:
+      name: nodeId
+      in: query
+      required: false
+      description: Only this node (at most 128 characters, no control characters). Default every node.
+      schema:
+        type: string
+        maxLength: 128
+    ReportWindow:
+      name: window
+      in: query
+      required: false
+      description: Only this window. Default both.
+      schema:
+        $ref: '#/components/schemas/Window'
+    ReportTier:
+      name: tier
+      in: query
+      required: false
+      description: Only this fast tier. Default both.
+      schema:
+        $ref: '#/components/schemas/ReportTier'
+    ReportMetric:
+      name: metric
+      in: query
+      required: false
+      description: Only this metric (at most 128 characters, no control characters). Default every metric.
+      schema:
+        type: string
+        maxLength: 128
+  responses:
+    InvalidReport:
+      description: "A bad range (invalid-report-range: not a date, from after to, or more than 366 days), a bad filter (invalid-parameter) or a parameter the report does not take (unknown-query-parameter)."
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: invalid-report-range
+            title: The report range is invalid
+            status: 400
+            detail: "from must not be after to"
+    ReportProblem:
+      description: "internal-error: the analytical database failed; the detail never leaks the cause."
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: internal-error
+            title: Internal server error
+            status: 500
+            detail: an unexpected error occurred
   schemas:
     GradeValue:
       type: string
@@ -360,3 +572,255 @@ components:
           type: string
         instance:
           type: string
+    ReportTier:
+      type: string
+      description: A fast tier.
+      enum: [SAME_DAY, NEXT_DAY]
+    ReportFreshness:
+      type: object
+      required: [asOf, lagSeconds]
+      properties:
+        asOf:
+          type: string
+          format: date-time
+          nullable: true
+          description: CloudEvents time of the newest event applied. Null before the first.
+        lagSeconds:
+          type: number
+          minimum: 0
+          nullable: true
+          description: Now minus asOf. Null before the first event.
+    ReportRate:
+      type: number
+      minimum: 0
+      maximum: 1
+      nullable: true
+    ScorecardHistoryRow:
+      type: object
+      required: [nodeId, window, day, grade, provisional, previousGrade, gradeChanged, onTimeHandoverRate, lateAckRate, rejectRate, expiryRate, promiseKeptRate, feedFreshnessP95Minutes, observations, updates, computedAt]
+      properties:
+        nodeId:
+          type: string
+        window:
+          $ref: '#/components/schemas/Window'
+        day:
+          type: string
+          format: date
+        grade:
+          type: string
+          description: The grade of the day's last scorecard (A, B, C, D, PROVISIONAL, or UNRECOGNISED for a grade added later).
+        provisional:
+          type: boolean
+        previousGrade:
+          type: string
+          nullable: true
+          description: The grade of the row before this one in the same node and window; null for the first.
+        gradeChanged:
+          type: boolean
+        onTimeHandoverRate:
+          $ref: '#/components/schemas/ReportRate'
+        lateAckRate:
+          $ref: '#/components/schemas/ReportRate'
+        rejectRate:
+          $ref: '#/components/schemas/ReportRate'
+        expiryRate:
+          $ref: '#/components/schemas/ReportRate'
+        promiseKeptRate:
+          $ref: '#/components/schemas/ReportRate'
+        feedFreshnessP95Minutes:
+          type: integer
+          minimum: 0
+        observations:
+          type: integer
+          minimum: 0
+        updates:
+          type: integer
+          minimum: 0
+          description: Scorecards raised that day.
+        computedAt:
+          type: string
+          format: date-time
+    ScorecardHistoryReport:
+      type: object
+      required: [from, to, nodeId, window, rows, freshness]
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        nodeId:
+          type: string
+          nullable: true
+        window:
+          type: string
+          nullable: true
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScorecardHistoryRow'
+        freshness:
+          $ref: '#/components/schemas/ReportFreshness'
+    GradeCount:
+      type: object
+      required: [grade, nodes]
+      properties:
+        grade:
+          type: string
+        nodes:
+          type: integer
+          minimum: 0
+    GradeMixRow:
+      type: object
+      required: [day, nodes, byGrade, provisionalShare]
+      properties:
+        day:
+          type: string
+          format: date
+        nodes:
+          type: integer
+          minimum: 1
+        byGrade:
+          type: array
+          description: A, B, C, D, PROVISIONAL and UNRECOGNISED, in that order, zero counts included.
+          items:
+            $ref: '#/components/schemas/GradeCount'
+        provisionalShare:
+          type: number
+          minimum: 0
+          maximum: 1
+          nullable: true
+    GradeMixReport:
+      type: object
+      required: [from, to, rows, freshness]
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/GradeMixRow'
+        freshness:
+          $ref: '#/components/schemas/ReportFreshness'
+    TierEligibilityRow:
+      type: object
+      required: [day, tier, suspended, reinstated]
+      properties:
+        day:
+          type: string
+          format: date
+        tier:
+          type: string
+        suspended:
+          type: integer
+          minimum: 0
+        reinstated:
+          type: integer
+          minimum: 0
+    TierState:
+      type: object
+      required: [tier, eligible, ineligible]
+      properties:
+        tier:
+          type: string
+        eligible:
+          type: integer
+          minimum: 0
+        ineligible:
+          type: integer
+          minimum: 0
+    TierCurrent:
+      type: object
+      required: [knownNodes, tiers]
+      properties:
+        knownNodes:
+          type: integer
+          minimum: 0
+        tiers:
+          type: array
+          items:
+            $ref: '#/components/schemas/TierState'
+    TierEligibilityReport:
+      type: object
+      required: [from, to, nodeId, tier, rows, current, freshness]
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        nodeId:
+          type: string
+          nullable: true
+        tier:
+          type: string
+          nullable: true
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/TierEligibilityRow'
+        current:
+          $ref: '#/components/schemas/TierCurrent'
+        freshness:
+          $ref: '#/components/schemas/ReportFreshness'
+    BreachNode:
+      type: object
+      required: [nodeId, breaches]
+      properties:
+        nodeId:
+          type: string
+        breaches:
+          type: integer
+          minimum: 1
+    ThresholdBreachRow:
+      type: object
+      required: [day, metric, breaches, nodesAffected, topNodes, breachesOther]
+      properties:
+        day:
+          type: string
+          format: date
+        metric:
+          type: string
+        breaches:
+          type: integer
+          minimum: 1
+        nodesAffected:
+          type: integer
+          minimum: 1
+        topNodes:
+          type: array
+          description: At most five nodes, most breaches first, ties by node id.
+          items:
+            $ref: '#/components/schemas/BreachNode'
+        breachesOther:
+          type: integer
+          minimum: 0
+          description: The breaches of the nodes left out of topNodes.
+    ThresholdBreachesReport:
+      type: object
+      required: [from, to, nodeId, metric, rows, freshness]
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        nodeId:
+          type: string
+          nullable: true
+        metric:
+          type: string
+          nullable: true
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/ThresholdBreachRow'
+        freshness:
+          $ref: '#/components/schemas/ReportFreshness'
