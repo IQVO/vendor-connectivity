@@ -99,8 +99,7 @@ func (p *PurchaseOrder) ApplyAckOutcome(success bool, now time.Time) ([]shared.E
 		return nil, fmt.Errorf("%w: no acknowledgement is processing (state %s)", shared.ErrIllegalTransition, p.state)
 	}
 	evs := p.settleAck(success, now)
-	answer, err := p.answerPendingCancel(now)
-	return append(evs, answer...), err
+	return append(evs, p.answerPendingCancel(now)...), nil
 }
 
 // settleAck moves ACK_PROCESSING to ISSUED, ACCEPTED or REJECTED.

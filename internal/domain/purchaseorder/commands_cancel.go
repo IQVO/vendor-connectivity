@@ -52,19 +52,26 @@ func (p *PurchaseOrder) DeferCancel(reason string, now time.Time) (bool, error) 
 // answerPendingCancel answers the held cancel request once the acknowledgement
 // settled: ACCEPTED refuses it, ISSUED (the ack failed) cancels the order, and
 // REJECTED needs no answer (order-sourcing completes the cancel on
-// PurchaseOrderRejected). The marker is cleared in every case.
-func (p *PurchaseOrder) answerPendingCancel(now time.Time) ([]shared.Event, error) {
+// PurchaseOrderRejected). The marker is cleared in every case. The answer is
+// part of the settling transition, so it shares its version (one bump per
+// command, which the repositories' optimistic lock relies on).
+func (p *PurchaseOrder) answerPendingCancel(now time.Time) []shared.Event {
 	r := p.cancelRequest
 	if r == nil {
-		return nil, nil
+		return nil
 	}
 	p.cancelRequest = nil
+	h := shared.Header{Version: p.version, At: now.UTC()}
 	switch p.state {
 	case Accepted:
-		return p.RefuseCancel(now)
+		p.cancelRefusedAt = h.At
+		return []shared.Event{PurchaseOrderCancelRefused{Header: h, PONumber: p.number,
+			AssignmentID: p.assignmentID, ReleaseNo: p.releaseNo, State: p.state, ReasonCode: CancelAfterAcknowledgement}}
 	case Issued:
-		return p.Cancel(r.Reason, now)
+		p.state, p.cancelReason, p.cancelledAt = Cancelled, r.Reason, h.At
+		return []shared.Event{PurchaseOrderCancelled{Header: h, PONumber: p.number,
+			AssignmentID: p.assignmentID, ReleaseNo: p.releaseNo, Reason: r.Reason}}
 	default:
-		return nil, nil
+		return nil
 	}
 }

@@ -68,9 +68,10 @@ func settleWithPending(t *testing.T, d Decision, success bool, at time.Time) (*P
 	if _, err := p.DeferCancel(pendingReason, t0.Add(time.Minute)); err != nil {
 		t.Fatal(err)
 	}
+	before := p.Version()
 	evs, err := p.ApplyAckOutcome(success, at)
-	if err != nil || p.CancelRequestPending() {
-		t.Fatalf("settling answers and clears the request: %v pending=%v", err, p.CancelRequestPending())
+	if err != nil || p.CancelRequestPending() || p.Version() != before+1 {
+		t.Fatalf("settling answers and clears the request in one version bump: %v pending=%v v=%d", err, p.CancelRequestPending(), p.Version())
 	}
 	if _, err := Restore(p.Snapshot()); err != nil {
 		t.Fatalf("a settled order must restore: %v", err)
