@@ -198,5 +198,5 @@ func (p *PurchaseOrder) Cancel(reason string, now time.Time) ([]shared.Event, er
 	p.state, p.cancelReason, p.cancelledAt = Cancelled, reason, now.UTC()
 	p.version++
 	return []shared.Event{PurchaseOrderCancelled{Header: shared.Header{Version: p.version, At: p.cancelledAt}, PONumber: p.number,
-		AssignmentID: p.assignmentID, Reason: reason}}, nil
+		AssignmentID: p.assignmentID, ReleaseNo: p.releaseNo, Reason: reason}}, nil
 }

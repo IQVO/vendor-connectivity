@@ -71,12 +71,15 @@ func (p *PurchaseOrder) Shipment() (Shipment, bool) {
 // CancelReason returns why the order was cancelled.
 func (p *PurchaseOrder) CancelReason() string { return p.cancelReason }
 
+// CancelRefusedAt returns when a cancel request was refused; zero when none was.
+func (p *PurchaseOrder) CancelRefusedAt() time.Time { return p.cancelRefusedAt }
+
 // Snapshot returns the persisted form.
 func (p *PurchaseOrder) Snapshot() Snapshot {
 	s := Snapshot{
 		Number: p.number, VendorID: p.vendorID, NodeID: p.nodeID, AssignmentID: p.assignmentID, OrderID: p.orderID, GroupNo: p.groupNo,
 		Tier: p.tier, ReleaseNo: p.releaseNo, IssuedAt: p.issuedAt, RequiredShipBy: p.requiredShipBy, AckBy: p.ackBy, Lines: p.Lines(),
-		State: p.state, Labels: p.Labels(), CancelReason: p.cancelReason, CancelledAt: p.cancelledAt, Version: p.version,
+		State: p.state, Labels: p.Labels(), CancelReason: p.cancelReason, CancelledAt: p.cancelledAt, CancelRefusedAt: p.cancelRefusedAt, Version: p.version,
 	}
 	if a, ok := p.Ack(); ok {
 		s.Ack = &a

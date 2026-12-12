@@ -169,30 +169,33 @@ type PurchaseOrder struct {
 	shipment       *Shipment
 	cancelReason   string
 	cancelledAt    time.Time
-	version        int64
+	// cancelRefusedAt is when a cancel request was refused (RefuseCancel); zero until then.
+	cancelRefusedAt time.Time
+	version         int64
 }
 
 // Snapshot is the persisted form of a purchase order. Restore validates it.
 type Snapshot struct {
-	Number         Number
-	VendorID       string
-	NodeID         string
-	AssignmentID   string
-	OrderID        string
-	GroupNo        int
-	Tier           Tier
-	ReleaseNo      int
-	IssuedAt       time.Time
-	RequiredShipBy time.Time
-	AckBy          time.Time
-	Lines          []Line
-	State          State
-	Ack            *Ack
-	Labels         []Label
-	Shipment       *Shipment
-	CancelReason   string
-	CancelledAt    time.Time
-	Version        int64
+	Number          Number
+	VendorID        string
+	NodeID          string
+	AssignmentID    string
+	OrderID         string
+	GroupNo         int
+	Tier            Tier
+	ReleaseNo       int
+	IssuedAt        time.Time
+	RequiredShipBy  time.Time
+	AckBy           time.Time
+	Lines           []Line
+	State           State
+	Ack             *Ack
+	Labels          []Label
+	Shipment        *Shipment
+	CancelReason    string
+	CancelledAt     time.Time
+	CancelRefusedAt time.Time
+	Version         int64
 }
 
 // NumberFor derives the poNumber of a release (assumption A1): deterministic
@@ -284,7 +287,7 @@ func build(s Snapshot) (*PurchaseOrder, error) {
 		number: s.Number, vendorID: s.VendorID, nodeID: s.NodeID, assignmentID: s.AssignmentID, orderID: s.OrderID, groupNo: s.GroupNo,
 		tier: s.Tier, releaseNo: s.ReleaseNo, issuedAt: s.IssuedAt.UTC(), requiredShipBy: s.RequiredShipBy.UTC(), ackBy: s.AckBy.UTC(),
 		lines: append([]Line(nil), s.Lines...), state: s.State, labels: append([]Label(nil), s.Labels...),
-		cancelReason: s.CancelReason, cancelledAt: shared.UTC(s.CancelledAt), version: s.Version,
+		cancelReason: s.CancelReason, cancelledAt: shared.UTC(s.CancelledAt), cancelRefusedAt: shared.UTC(s.CancelRefusedAt), version: s.Version,
 	}
 	if s.Ack != nil {
 		a := *s.Ack

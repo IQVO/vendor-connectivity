@@ -219,7 +219,7 @@ func TestCancelByState(t *testing.T) {
 				t.Errorf("issued cancel: %v %s", err, p.State())
 			}
 			assertEvents(t, evs, PurchaseOrderCancelled{Header: shared.Header{Version: p.Version(), At: t0.Add(time.Minute)}, PONumber: p.Number(),
-				AssignmentID: "asg-1", Reason: "customer cancelled"})
+				AssignmentID: "asg-1", ReleaseNo: 1, Reason: "customer cancelled"})
 			assertEventMeta(t, evs[0], "PurchaseOrderCancelled", string(p.Number()))
 			continue
 		}
