@@ -35,9 +35,9 @@ ADR 0003.
 
 ### Published types
 
-Eleven types go to the topic `retailnetwork.vendor-connectivity.events`.
-`PurchaseOrderCancelled` is the one analytics-only event of the model ("analytics
-only" consumers) and goes ONLY to `retailnetwork.vendor-connectivity.analytics`.
+Every type goes to the topic `retailnetwork.vendor-connectivity.events`. Until ADR 0017
+`PurchaseOrderCancelled` was the one analytics-only event of the model ("analytics
+only" consumers); it now also goes to `retailnetwork.vendor-connectivity.analytics` as a second CloudEvent.
 
 ```text
 type: com.retailnetwork.partner.vendor-connectivity.vendoraccount.VendorOnboarded stream: events
@@ -47,7 +47,9 @@ type: com.retailnetwork.partner.vendor-connectivity.purchaseorder.PurchaseOrderI
 type: com.retailnetwork.partner.vendor-connectivity.purchaseorder.PurchaseOrderAccepted stream: events
 type: com.retailnetwork.partner.vendor-connectivity.purchaseorder.PurchaseOrderRejected stream: events
 type: com.retailnetwork.partner.vendor-connectivity.purchaseorder.PurchaseOrderExpired stream: events
+type: com.retailnetwork.partner.vendor-connectivity.purchaseorder.PurchaseOrderCancelled stream: events
 type: com.retailnetwork.partner.vendor-connectivity.purchaseorder.PurchaseOrderCancelled stream: analytics
+type: com.retailnetwork.partner.vendor-connectivity.purchaseorder.PurchaseOrderCancelRefused stream: events
 type: com.retailnetwork.partner.vendor-connectivity.purchaseorder.VendorShipmentConfirmed stream: events
 type: com.retailnetwork.partner.vendor-connectivity.submission.SubmissionProcessed stream: events
 type: com.retailnetwork.partner.vendor-connectivity.inboundreceipt.InboundReceiptSubmitted stream: events
@@ -63,7 +65,8 @@ type: com.retailnetwork.partner.vendor-connectivity.returnoutcome.VendorReturnOu
 | `PurchaseOrderAccepted` | `poNumber` | the ACCEPT acknowledgement transaction succeeded | `{poNumber, assignmentId, releaseNo, nodeId, acceptedAt, transactionId}` | order-sourcing, node-performance |
 | `PurchaseOrderRejected` | `poNumber` | the REJECT acknowledgement transaction succeeded | `{poNumber, assignmentId, releaseNo, nodeId, reasonCode, rejectedAt}` | order-sourcing, node-performance |
 | `PurchaseOrderExpired` | `poNumber` | the sweep expired an ISSUED order past `ackBy` | `{poNumber, assignmentId, releaseNo, nodeId, ackBy}` | order-sourcing, node-performance |
-| `PurchaseOrderCancelled` | `poNumber` | CancelPurchaseOrder is saved (analytics stream) | `{poNumber, assignmentId, reason}` | analytics only |
+| `PurchaseOrderCancelled` | `poNumber` | CancelPurchaseOrder is saved (events and analytics streams, ADR 0017) | `{poNumber, assignmentId, releaseNo, reason}` | none yet (order-sourcing follow-up), analytics |
+| `PurchaseOrderCancelRefused` | `poNumber` | RefuseCancel is saved (ADR 0017) | `{poNumber, assignmentId, releaseNo, state, reasonCode}` | none yet (order-sourcing follow-up) |
 | `VendorShipmentConfirmed` | `poNumber` | the shipment confirmation transaction succeeded | `{poNumber, assignmentId, nodeId, trackingNumbers[], shippedAt, requiredShipBy}` | order-sourcing, shipping-and-tracking, node-performance |
 | `SubmissionProcessed` | `transactionId` | a submission left PROCESSING (SUCCESS or FAILURE) | `{transactionId, vendorId, kind, status, errorCount}` | node-performance |
 | `InboundReceiptSubmitted` | `shipmentId` | SubmitInboundReceipt accepted a receipt (ADR 0005) | `{transactionId, vendorId, nodeId, shipmentId, receivedAt, cartons[{sscc, status, items[{gtin, qtyEaches}], complianceCodes[]}]}` | seller-inbound, node-performance |
@@ -89,12 +92,14 @@ types, never published by this service):
 | Type | Stream | Policy | ADR |
 |---|---|---|---|
 | `com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentReleaseWithdrawn` | events | `CancelOnReleaseWithdrawn` | 0013 |
+| `com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentCancelRequested` | events | `AnswerCancelRequest` | 0017 |
 | `com.retailnetwork.commerce.customer-returns.returnauthorization.ReturnAuthorized` | events | `OnReturnAuthorized` | 0014 |
 | `com.retailnetwork.commerce.customer-returns.returnauthorization.ReturnLabelIssued` | events | `OnReturnLabelIssued` | 0014 |
 | `com.retailnetwork.commerce.customer-returns.returnauthorization.ReturnCancelled` | events | `OnReturnCancelled` | 0014 |
 
 ```text
 type: com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentReleaseWithdrawn stream: events
+type: com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentCancelRequested stream: events
 type: com.retailnetwork.commerce.customer-returns.returnauthorization.ReturnAuthorized stream: events
 type: com.retailnetwork.commerce.customer-returns.returnauthorization.ReturnLabelIssued stream: events
 type: com.retailnetwork.commerce.customer-returns.returnauthorization.ReturnCancelled stream: events

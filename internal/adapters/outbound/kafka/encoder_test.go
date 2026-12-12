@@ -39,7 +39,9 @@ func published() []shared.Event {
 		purchaseorder.PurchaseOrderAccepted{Header: hdr(), PONumber: "PO-asg-1-1", AssignmentID: "asg-1", ReleaseNo: 1, NodeID: "n-1", AcceptedAt: t0, TransactionID: "tx-1"},
 		purchaseorder.PurchaseOrderRejected{Header: hdr(), PONumber: "PO-asg-1-1", AssignmentID: "asg-1", ReleaseNo: 1, NodeID: "n-1", ReasonCode: "OUT_OF_STOCK", RejectedAt: t0},
 		purchaseorder.PurchaseOrderExpired{Header: hdr(), PONumber: "PO-asg-1-1", AssignmentID: "asg-1", ReleaseNo: 1, NodeID: "n-1", AckBy: t0},
-		purchaseorder.PurchaseOrderCancelled{Header: hdr(), PONumber: "PO-asg-1-1", AssignmentID: "asg-1", Reason: "customer cancelled"},
+		purchaseorder.PurchaseOrderCancelled{Header: hdr(), PONumber: "PO-asg-1-1", AssignmentID: "asg-1", ReleaseNo: 1, Reason: "customer cancelled"},
+		purchaseorder.PurchaseOrderCancelRefused{Header: hdr(), PONumber: "PO-asg-1-1", AssignmentID: "asg-1", ReleaseNo: 1,
+			State: purchaseorder.Accepted, ReasonCode: purchaseorder.CancelAfterAcknowledgement},
 		purchaseorder.VendorShipmentConfirmed{Header: hdr(), PONumber: "PO-asg-1-1", AssignmentID: "asg-1", NodeID: "n-1",
 			TrackingNumbers: []string{"TRK-1"}, ShippedAt: t0, RequiredShipBy: later},
 		submission.SubmissionProcessed{Header: hdr(), TransactionID: "tx-1", VendorID: "V-1", Kind: submission.KindAcknowledgement, Status: submission.Success, ErrorCount: 0},
@@ -74,16 +76,31 @@ func TestEncoder_GoldenWireFormat(t *testing.T) {
 	}
 }
 
-func TestEncoder_OnlyCancellationGoesToTheAnalyticsStream(t *testing.T) {
-	msgs, err := encoder().Encode(published()...)
-	if err != nil || len(msgs) != len(published()) {
+func TestEncoder_OnlyCancellationAlsoGoesToTheAnalyticsStream(t *testing.T) {
+	msgs, err := NewEncoder().Encode(published()...)
+	if err != nil || len(msgs) != len(published())+1 {
 		t.Fatalf("Encode: %v %d", err, len(msgs))
 	}
+	perTopic := map[string]map[string]bool{}
+	ids := map[string]bool{}
 	for _, m := range msgs {
-		analytics := strings.HasSuffix(m.EventType, ".PurchaseOrderCancelled")
-		if analytics != (m.Topic == TopicAnalytics) || analytics != strings.Contains(m.DataSchema, ":analytics:") {
+		if perTopic[m.EventType] == nil {
+			perTopic[m.EventType] = map[string]bool{}
+		}
+		perTopic[m.EventType][m.Topic] = true
+		ids[m.EventID] = true
+		if (m.Topic == TopicAnalytics) != strings.Contains(m.DataSchema, ":analytics:") {
 			t.Errorf("%s: topic %s schema %s", m.EventType, m.Topic, m.DataSchema)
 		}
+	}
+	for typ, topics := range perTopic {
+		cancelled := strings.HasSuffix(typ, ".PurchaseOrderCancelled")
+		if !topics[TopicEvents] || topics[TopicAnalytics] != cancelled {
+			t.Errorf("%s: topics %v", typ, topics)
+		}
+	}
+	if len(ids) != len(msgs) {
+		t.Errorf("each route is its own CloudEvent: %d ids for %d messages", len(ids), len(msgs))
 	}
 }
 

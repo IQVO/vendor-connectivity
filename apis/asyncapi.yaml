@@ -26,15 +26,15 @@ info:
     the Open Host Service for vendors that operate fulfillment nodes. The Vendor API itself is `apis/openapi.yaml`;
     vendors never see these events, the in-organization contexts do.
 
-    **Published.** Twelve types. Eleven go to `retailnetwork.vendor-connectivity.events` and `PurchaseOrderCancelled` goes ONLY to
-    `retailnetwork.vendor-connectivity.analytics` (the model marks it analytics only). Every event leaves through a
+    **Published.** Thirteen types, all on `retailnetwork.vendor-connectivity.events`; `PurchaseOrderCancelled` is also published to
+    `retailnetwork.vendor-connectivity.analytics` as a second CloudEvent (ADR 0017). Every event leaves through a
     **transactional outbox**: the aggregate row, the submission row and the already-encoded events are written in ONE database
     transaction and an always-on relay drains them to Kafka (at-least-once; the CloudEvents `id` is stored with the outbox row, so a retry
     republishes the same `id`). The types are catalogued in ADR 0004.
 
-    **Consumed.** Seventeen types from five producers (ADR 0003, ADR 0005, ADR 0014): seller-inbound `InboundShipmentLabelled`, `InboundShipmentShipped`, `InboundShipmentReceived`; offer-availability `CatalogItemPackagingDeclared`, `CatalogItemPackLevelRetired`; node-topology `NodeRegistered`, `NodeOperationalProfileDeclared`,
+    **Consumed.** Eighteen types from five producers (ADR 0003, ADR 0005, ADR 0014): seller-inbound `InboundShipmentLabelled`, `InboundShipmentShipped`, `InboundShipmentReceived`; offer-availability `CatalogItemPackagingDeclared`, `CatalogItemPackLevelRetired`; node-topology `NodeRegistered`, `NodeOperationalProfileDeclared`,
     `NodeActivated`, `NodeSuspended`, `NodeRetired`; offer-availability `ListingCreated`; order-sourcing `FulfillmentReleasedToNode`,
-    `FulfillmentCancelled`, `FulfillmentReleaseWithdrawn`; customer-returns `ReturnAuthorized`, `ReturnLabelIssued`, `ReturnCancelled`. Each is deduplicated on the CloudEvents `id` in the `processed_events` inbox table, dispatched on the full
+    `FulfillmentCancelled`, `FulfillmentReleaseWithdrawn`, `FulfillmentCancelRequested`; customer-returns `ReturnAuthorized`, `ReturnLabelIssued`, `ReturnCancelled`. Each is deduplicated on the CloudEvents `id` in the `processed_events` inbox table, dispatched on the full
     `type`, decoded tolerantly (unknown fields are ignored) and dead-lettered to `<topic>.dlq` (with `x-dlq-source-topic`, `x-dlq-source-partition`, `x-dlq-source-offset`, `x-dlq-error` and `x-dlq-failed-at` headers) after a bounded number of failed attempts, or at once when the `data` cannot be decoded. A message that is not a valid CloudEvents 1.0 event, or whose `type` is not handled, is skipped (logged, offset committed).
     The consumed `data` below lists only the fields this context relies on.
 
@@ -78,6 +78,10 @@ channels:
         $ref: '#/components/messages/PurchaseOrderRejected'
       PurchaseOrderExpired:
         $ref: '#/components/messages/PurchaseOrderExpired'
+      PurchaseOrderCancelled:
+        $ref: '#/components/messages/PurchaseOrderCancelled'
+      PurchaseOrderCancelRefused:
+        $ref: '#/components/messages/PurchaseOrderCancelRefused'
       VendorShipmentConfirmed:
         $ref: '#/components/messages/VendorShipmentConfirmed'
       SubmissionProcessed:
@@ -152,11 +156,13 @@ channels:
         $ref: '#/components/messages/FulfillmentCancelled'
       FulfillmentReleaseWithdrawn:
         $ref: '#/components/messages/FulfillmentReleaseWithdrawn'
+      FulfillmentCancelRequested:
+        $ref: '#/components/messages/FulfillmentCancelRequested'
 operations:
   publishVendorConnectivityEvents:
     action: send
     title: Publish vendor-connectivity integration events
-    summary: Publish the ten integration events through the transactional outbox.
+    summary: Publish the thirteen integration events through the transactional outbox.
     description: The service sends every integration event of its three aggregates (VendorAccount, PurchaseOrder, Submission) plus the InboundReceiptSubmitted and VendorReturnOutcomeSubmitted facts to `retailnetwork.vendor-connectivity.events`.
       Consumers route on the full `type`.
     tags:
@@ -171,6 +177,8 @@ operations:
     - $ref: '#/channels/vendorConnectivityEvents/messages/PurchaseOrderAccepted'
     - $ref: '#/channels/vendorConnectivityEvents/messages/PurchaseOrderRejected'
     - $ref: '#/channels/vendorConnectivityEvents/messages/PurchaseOrderExpired'
+    - $ref: '#/channels/vendorConnectivityEvents/messages/PurchaseOrderCancelled'
+    - $ref: '#/channels/vendorConnectivityEvents/messages/PurchaseOrderCancelRefused'
     - $ref: '#/channels/vendorConnectivityEvents/messages/VendorShipmentConfirmed'
     - $ref: '#/channels/vendorConnectivityEvents/messages/SubmissionProcessed'
     - $ref: '#/channels/vendorConnectivityEvents/messages/InboundReceiptSubmitted'
@@ -178,8 +186,8 @@ operations:
   publishVendorConnectivityAnalytics:
     action: send
     title: Publish vendor-connectivity analytics events
-    summary: Publish the analytics-only PurchaseOrderCancelled through the transactional outbox.
-    description: PurchaseOrderCancelled goes ONLY to `retailnetwork.vendor-connectivity.analytics`; no context consumes it.
+    summary: Publish the analytics copy of PurchaseOrderCancelled through the transactional outbox.
+    description: PurchaseOrderCancelled also goes to `retailnetwork.vendor-connectivity.analytics` (a second CloudEvent with its own `id`); no context consumes the analytics topic.
     tags:
     - name: purchaseorder
     channel:
@@ -251,7 +259,8 @@ operations:
     title: Receive order-sourcing events
     summary: Receive the order-sourcing events this context relies on.
     description: Consumes FulfillmentReleasedToNode (issues a purchase order for a VENDOR node), FulfillmentCancelled (cancels the ISSUED purchase order of the
-      open release) and FulfillmentReleaseWithdrawn (cancels the ISSUED purchase order of one withdrawn release, ADR 0013) (Customer/Supplier).
+      open release), FulfillmentReleaseWithdrawn (cancels the ISSUED purchase order of one withdrawn release, ADR 0013) and FulfillmentCancelRequested
+      (cancels the ISSUED purchase order of one release or refuses with PurchaseOrderCancelRefused, ADR 0017) (Customer/Supplier).
     tags:
     - name: vendor-connectivity
     channel:
@@ -260,6 +269,7 @@ operations:
     - $ref: '#/channels/orderSourcingEvents/messages/FulfillmentReleasedToNode'
     - $ref: '#/channels/orderSourcingEvents/messages/FulfillmentCancelled'
     - $ref: '#/channels/orderSourcingEvents/messages/FulfillmentReleaseWithdrawn'
+    - $ref: '#/channels/orderSourcingEvents/messages/FulfillmentCancelRequested'
 components:
   messages:
     VendorOnboarded:
@@ -469,11 +479,14 @@ components:
             nodeId: node-0f3a91
             ackBy: '2026-10-22T16:00:00Z'
     PurchaseOrderCancelled:
+      x-no-consumer-reason: 'ADR 0017: order-sourcing starts consuming the cancel answer in a follow-up; until then its answer timeout cancels the group'
       name: PurchaseOrderCancelled
       title: PurchaseOrderCancelled
-      summary: An ISSUED purchase order was cancelled because order-sourcing cancelled the assignment. Analytics only.
-      description: '`type` = `com.retailnetwork.partner.vendor-connectivity.purchaseorder.PurchaseOrderCancelled`; subject and key = `poNumber`; stream `analytics`.
-        Raised by CancelPurchaseOrder (policy CancelOnSourcingCancel). Consumers: analytics only (no context consumer).'
+      summary: An ISSUED purchase order was cancelled because order-sourcing cancelled the assignment, withdrew the release or asked to cancel it.
+      description: '`type` = `com.retailnetwork.partner.vendor-connectivity.purchaseorder.PurchaseOrderCancelled`; subject and key = `poNumber`. Published twice,
+        as two CloudEvents with their own `id`: on stream `events` (`retailnetwork.vendor-connectivity.events`, dataschema `urn:retailnetwork:vendor-connectivity:events:PurchaseOrderCancelled:v1`)
+        and on stream `analytics` (`retailnetwork.vendor-connectivity.analytics`), ADR 0017. Raised by CancelPurchaseOrder (policies CancelOnSourcingCancel,
+        CancelOnReleaseWithdrawn, AnswerCancelRequest). `releaseNo` is the release of the order.'
       contentType: application/cloudevents+json
       tags:
       - name: purchaseorder
@@ -494,7 +507,39 @@ components:
           data:
             poNumber: PO-3b9f1c0a7d2e4a18
             assignmentId: asg-41d2
+            releaseNo: 1
             reason: customer cancelled
+    PurchaseOrderCancelRefused:
+      x-no-consumer-reason: 'ADR 0017: order-sourcing starts consuming the cancel answer in a follow-up; until then its answer timeout cancels the group'
+      name: PurchaseOrderCancelRefused
+      title: PurchaseOrderCancelRefused
+      summary: A cancel request reached a purchase order the vendor already acknowledged; the order stays as it is.
+      description: '`type` = `com.retailnetwork.partner.vendor-connectivity.purchaseorder.PurchaseOrderCancelRefused`; subject and key = `poNumber`; stream `events`.
+        Raised by RefuseCancel (policy AnswerCancelRequest on FulfillmentCancelRequested) at most once per order; `state` is the state it keeps, `reasonCode`
+        is CANCEL_AFTER_ACKNOWLEDGEMENT (ADR 0017).'
+      contentType: application/cloudevents+json
+      tags:
+      - name: purchaseorder
+      payload:
+        $ref: '#/components/schemas/PurchaseOrderCancelRefusedEvent'
+      examples:
+      - name: purchaseOrderCancelRefused
+        summary: The vendor had accepted the purchase order; the cancel request is refused.
+        payload:
+          specversion: '1.0'
+          id: 2c7e9a41-5d3b-4f8e-a1c6-7b0d2e9f4a58
+          source: /retailnetwork/vendor-connectivity
+          type: com.retailnetwork.partner.vendor-connectivity.purchaseorder.PurchaseOrderCancelRefused
+          subject: PO-3b9f1c0a7d2e4a18
+          time: '2026-10-22T19:01:02Z'
+          datacontenttype: application/json
+          dataschema: urn:retailnetwork:vendor-connectivity:events:PurchaseOrderCancelRefused:v1
+          data:
+            poNumber: PO-3b9f1c0a7d2e4a18
+            assignmentId: asg-41d2
+            releaseNo: 1
+            state: ACCEPTED
+            reasonCode: CANCEL_AFTER_ACKNOWLEDGEMENT
     VendorShipmentConfirmed:
       name: VendorShipmentConfirmed
       title: VendorShipmentConfirmed
@@ -1138,6 +1183,38 @@ components:
             groupNo: 1
             reason: PROMISE_REVISED
             withdrawnAt: '2026-10-22T14:00:00Z'
+    FulfillmentCancelRequested:
+      name: FulfillmentCancelRequested
+      title: FulfillmentCancelRequested
+      summary: A cancel request for a vendor-released group; cancels the ISSUED purchase order of that release or refuses (policy AnswerCancelRequest).
+      description: >-
+        Consumed from order-sourcing. `type` = `com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentCancelRequested`; subject and key = the
+        `assignmentId`. The order is found by (`assignmentId`, `releaseNo`). ISSUED: cancelled (PurchaseOrderCancelled). ACK_PROCESSING, ACCEPTED,
+        SHIPMENT_PROCESSING or SHIPPED: refused once (PurchaseOrderCancelRefused, `reasonCode` CANCEL_AFTER_ACKNOWLEDGEMENT, no state change).
+        EXPIRED, REJECTED, CANCELLED or an unknown release: nothing (logged); order-sourcing already has that answer (ADR 0017).
+      contentType: application/cloudevents+json
+      tags:
+      - name: vendor-connectivity
+      payload:
+        $ref: '#/components/schemas/FulfillmentCancelRequestedEvent'
+      examples:
+      - name: fulfillmentCancelRequested
+        summary: The customer cancelled a group released to a vendor node.
+        payload:
+          specversion: '1.0'
+          id: 3f6c2a9e-8b1d-4c7a-9e55-0d2f6b7a1c71
+          source: /retailnetwork/order-sourcing
+          type: com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentCancelRequested
+          subject: asg-41d2
+          time: '2026-10-22T19:01:00Z'
+          datacontenttype: application/json
+          dataschema: urn:retailnetwork:order-sourcing:events:FulfillmentCancelRequested:v1
+          data:
+            assignmentId: asg-41d2
+            releaseNo: 1
+            orderId: ord-9001
+            groupNo: 1
+            reason: CUSTOMER_REQUEST
     FulfillmentCancelled:
       name: FulfillmentCancelled
       title: FulfillmentCancelled
@@ -1431,8 +1508,40 @@ components:
                 type: string
               assignmentId:
                 type: string
+              releaseNo:
+                type: integer
+                minimum: 1
+                description: The release the purchase order was issued for (ADR 0017).
               reason:
                 type: string
+    PurchaseOrderCancelRefusedEvent:
+      allOf:
+      - $ref: '#/components/schemas/CloudEventEnvelope'
+      - type: object
+        properties:
+          data:
+            type: object
+            required:
+            - poNumber
+            - assignmentId
+            - releaseNo
+            - state
+            - reasonCode
+            properties:
+              poNumber:
+                type: string
+              assignmentId:
+                type: string
+              releaseNo:
+                type: integer
+                minimum: 1
+              state:
+                type: string
+                enum: [ACK_PROCESSING, ACCEPTED, SHIPMENT_PROCESSING, SHIPPED]
+                description: The state the purchase order keeps.
+              reasonCode:
+                type: string
+                enum: [CANCEL_AFTER_ACKNOWLEDGEMENT]
     VendorShipmentConfirmedEvent:
       allOf:
       - $ref: '#/components/schemas/CloudEventEnvelope'
@@ -2065,6 +2174,31 @@ components:
                 type: string
                 format: date-time
                 description: Not relied on.
+    FulfillmentCancelRequestedEvent:
+      allOf:
+      - $ref: '#/components/schemas/CloudEventEnvelope'
+      - type: object
+        properties:
+          data:
+            type: object
+            required:
+            - assignmentId
+            - releaseNo
+            properties:
+              assignmentId:
+                type: string
+              releaseNo:
+                type: integer
+                minimum: 1
+              orderId:
+                type: string
+                description: Not relied on.
+              groupNo:
+                type: integer
+                description: Not relied on.
+              reason:
+                type: string
+                description: Not relied on; the refusal or the cancel carries its own reason.
     FulfillmentCancelledEvent:
       allOf:
       - $ref: '#/components/schemas/CloudEventEnvelope'

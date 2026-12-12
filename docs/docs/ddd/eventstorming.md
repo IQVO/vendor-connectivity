@@ -152,7 +152,7 @@ flowchart TB
     C2["Cancel"]:::command
     E2["PurchaseOrderCancelled"]:::event
     A["analytics only"]:::external
-    H2["Hotspot H2: cancel after<br/>acknowledgement is refused,<br/>nobody is told"]:::hotspot
+    H2["Hotspot H2: cancel after<br/>acknowledgement is refused:<br/>PurchaseOrderCancelRefused (ADR 0017)"]:::hotspot
     T --> P1 --> C1 --> G1
     G1 --> E1 --> OS1
     OS2 --> E0 --> P2 --> C2 --> G1
@@ -267,7 +267,7 @@ goes out for every processed write (board 2).
 | `IssueOnRelease`, `CancelOnSourcingCancel`, `ExpireUnacknowledged`, `Knobs` | Policy | `usecases.Service` and `usecases.Knobs` |
 | `VendorNodeView`, `ListingView`, purchase-order poll | Read Model | `network.Node`, `network.Listing`; `GET /vendor/purchase-orders` |
 | H1: `ackBy` needs `handlingTime` | Hotspot, resolved | `NodeOperationalProfileDeclared` is consumed and stored as `handling_time_minutes` on `vendor_nodes`; `purchaseorder.ComputeAckBy` uses it |
-| H2: cancel after acknowledgement is refused | Hotspot, open (one race) | `ErrCancelAfterAcknowledgement`; `CancelOnSourcingCancel` logs and publishes nothing; an acceptance after order-sourcing cancelled a `RELEASED` assignment is only logged there |
+| H2: cancel after acknowledgement is refused | Hotspot, answered (ADR 0017); open until order-sourcing consumes the answer | `FulfillmentCancelRequested` is answered by policy `AnswerCancelRequest`: an ISSUED order is cancelled (`PurchaseOrderCancelled`, now also on the integration topic), an acknowledged one raises `PurchaseOrderCancelRefused` once (`cancelRefusedAt`, no state change). `CancelOnSourcingCancel` on `FulfillmentCancelled` still only logs a refusal |
 | H3: label is synchronous | Hotspot, kept by design | `POST /vendor/shipping-labels` answers `200` with the labels; it calls shipping-and-tracking inline |
 | H4: suspension had no route, event or effect | Hotspot, resolved | `POST /vendors/{vendorId}/suspensions` and `POST /vendors/{vendorId}/reinstatements`, `VendorSuspended` and `VendorReinstated`, `vendor.Account.EnsureActive` before every write |
 | H5: vendor never learns its `nodeId` | Hotspot, resolved | `GET /vendor/transactions/{transactionId}` returns `nodeId` (`result_node_id`) |

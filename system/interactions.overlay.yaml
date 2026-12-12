@@ -209,6 +209,41 @@ interactions:
       criticality: best-effort
       onFailure: outbox-retry
 
+  # --- Service.AnswerCancelRequest (consumer policy, ADR 0017)
+  - id: answer-cancel-request-publish-purchase-order-cancelled
+    technology: event.publish
+    operation:
+      asset: vendor-connectivity/asyncapi
+      id: publishVendorConnectivityEvents
+      effect: write
+      event: { channel: retailnetwork.vendor-connectivity.events, type: com.retailnetwork.partner.vendor-connectivity.purchaseorder.PurchaseOrderCancelled }
+    business:
+      capability: purchase-order.cancellation
+      process: purchase-order-cancellation
+      useCase: Service
+      triggers:
+        - { kind: event, ref: com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentCancelRequested, actor: system }
+      purpose: Tell order-sourcing that the ISSUED purchase order of the requested release was cancelled (also published by CancelOnSourcingCancel and CancelOnReleaseWithdrawn).
+      criticality: important
+      onFailure: outbox-retry
+
+  - id: answer-cancel-request-publish-purchase-order-cancel-refused
+    technology: event.publish
+    operation:
+      asset: vendor-connectivity/asyncapi
+      id: publishVendorConnectivityEvents
+      effect: write
+      event: { channel: retailnetwork.vendor-connectivity.events, type: com.retailnetwork.partner.vendor-connectivity.purchaseorder.PurchaseOrderCancelRefused }
+    business:
+      capability: purchase-order.cancellation
+      process: purchase-order-cancellation
+      useCase: Service
+      triggers:
+        - { kind: event, ref: com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentCancelRequested, actor: system }
+      purpose: Tell order-sourcing, once, that the vendor already acknowledged the purchase order, so the cancel is refused (CANCEL_AFTER_ACKNOWLEDGEMENT).
+      criticality: important
+      onFailure: outbox-retry
+
   # --- Service.SubmitInboundReceipt
   - id: submit-inbound-receipt-publish-inbound-receipt-submitted
     technology: event.publish
@@ -416,8 +451,9 @@ subscriptions:
           - com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentReleasedToNode
           - com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentCancelled
           - com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentReleaseWithdrawn
+          - com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentCancelRequested
     business:
       capability: purchase-order.issuance
       process: purchase-order-issuance
       useCases: [Service]
-      purpose: Issue a purchase order when fulfillment is released to a VENDOR node (IssueOnRelease) and cancel the ISSUED order when the fulfillment is cancelled or its release withdrawn (CancelOnSourcingCancel, CancelOnReleaseWithdrawn).
+      purpose: Issue a purchase order when fulfillment is released to a VENDOR node (IssueOnRelease), cancel the ISSUED order when the fulfillment is cancelled or its release withdrawn (CancelOnSourcingCancel, CancelOnReleaseWithdrawn), and answer a cancel request by cancelling or refusing (AnswerCancelRequest, ADR 0017).
