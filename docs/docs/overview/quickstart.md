@@ -27,7 +27,7 @@ commands yourself to see the real output.
 | lefthook | optional | `lefthook install` runs `fmt-check`, `vet`, `lint` at pre-commit and `make check` at pre-push |
 
 The fleet runs **one** Kafka broker (in-cluster, reachable at `localhost:9092` from the host through the
-kind cluster); there is no docker-compose Kafka in this repository. The service needs Postgres **and**
+k3s cluster); there is no docker-compose Kafka in this repository. The service needs Postgres **and**
 Kafka to boot and to be ready: there is no in-memory mode, and `cmd/**` never links the memory adapters.
 It also needs the four neighbour base URLs, but only dials them when a submission is processed (see
 below).
