@@ -16,7 +16,7 @@ import (
 
 // latestMigration is the ceiling of the embedded migrations; bump it with
 // every new migration file.
-const latestMigration = 6
+const latestMigration = 7
 
 // ownerRefMigration is 0004_po_line_owner_ref (ADR 0012).
 const ownerRefMigration = 4
@@ -70,10 +70,18 @@ func seedBeforeOwnerRef(t *testing.T) (url string, pool *pgtest.Pool, old, selle
 	repo := postgres.NewPurchaseOrderRepo(pool)
 	o := repocontract.NewOrder(t, "asg-old", "V-1", "n-1", repocontract.T0)
 	s := repocontract.NewOrder(t, "asg-seller", "V-1", "n-1", repocontract.T0)
+	// The repository writes every column of today's schema; columns added by a
+	// later migration (0007 cancel_refused_at) exist only while seeding.
+	if _, err := pool.Exec(ctx, `ALTER TABLE purchase_orders ADD COLUMN cancel_refused_at TIMESTAMPTZ`); err != nil {
+		t.Fatal(err)
+	}
 	for _, p := range []*purchaseorder.PurchaseOrder{o, s} {
 		if err := repo.Save(ctx, p); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if _, err := pool.Exec(ctx, `ALTER TABLE purchase_orders DROP COLUMN cancel_refused_at`); err != nil {
+		t.Fatal(err)
 	}
 	if _, err := pool.Exec(ctx, `UPDATE purchase_orders SET lines = (SELECT jsonb_agg(l - 'ownerRef' ORDER BY ord)
 		FROM jsonb_array_elements(lines) WITH ORDINALITY AS t(l, ord)) WHERE po_number = $1`, string(o.Number())); err != nil {
