@@ -14,8 +14,10 @@ import (
 // AnswerCancelRequest is policy AnswerCancelRequest (ADR 0017): on
 // FulfillmentCancelRequested it answers for the purchase order of exactly that
 // release (assignmentId + releaseNo). An ISSUED order is cancelled
-// (PurchaseOrderCancelled); an acknowledged one refuses once
-// (PurchaseOrderCancelRefused, no state change). An EXPIRED, REJECTED or
+// (PurchaseOrderCancelled); an accepted one refuses once
+// (PurchaseOrderCancelRefused, no state change). An ACK_PROCESSING order holds
+// the request until the acknowledgement settles (ruling A-VC-R1: a refusal is
+// final); ProcessSubmission answers it in the same unit of work. An EXPIRED, REJECTED or
 // CANCELLED order already answered with its own event, and an unknown release
 // has nothing to answer: both are logged no-ops.
 func (s *Service) AnswerCancelRequest(ctx context.Context, eventID, eventType string, in requests.CancelRequested) error {
@@ -30,9 +32,12 @@ func (s *Service) AnswerCancelRequest(ctx context.Context, eventID, eventType st
 			return err
 		}
 		var evs []shared.Event
+		changed := false
 		switch p.State() {
 		case purchaseorder.Issued:
 			evs, err = p.Cancel(requestedReason(in.Reason), s.d.Clock.Now())
+		case purchaseorder.AckProcessing:
+			changed, err = p.DeferCancel(requestedReason(in.Reason), s.d.Clock.Now())
 		default:
 			evs, err = p.RefuseCancel(s.d.Clock.Now())
 		}
@@ -40,7 +45,7 @@ func (s *Service) AnswerCancelRequest(ctx context.Context, eventID, eventType st
 			s.cfg.Logger.InfoContext(ctx, "cancel request needs no answer", "poNumber", sanitizeLog(string(p.Number())), "state", sanitizeLog(string(p.State())))
 			return nil
 		}
-		if err != nil || len(evs) == 0 {
+		if err != nil || (len(evs) == 0 && !changed) {
 			return err
 		}
 		return s.saveOrder(ctx, p, evs)
