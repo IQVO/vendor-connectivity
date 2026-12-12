@@ -513,9 +513,10 @@ components:
       x-no-consumer-reason: 'ADR 0017: order-sourcing starts consuming the cancel answer in a follow-up; until then its answer timeout cancels the group'
       name: PurchaseOrderCancelRefused
       title: PurchaseOrderCancelRefused
-      summary: A cancel request reached a purchase order the vendor already acknowledged; the order stays as it is.
+      summary: A cancel request reached a purchase order the vendor already accepted; the order stays as it is.
       description: '`type` = `com.retailnetwork.partner.vendor-connectivity.purchaseorder.PurchaseOrderCancelRefused`; subject and key = `poNumber`; stream `events`.
-        Raised by RefuseCancel (policy AnswerCancelRequest on FulfillmentCancelRequested) at most once per order; `state` is the state it keeps, `reasonCode`
+        Raised by RefuseCancel (policy AnswerCancelRequest on FulfillmentCancelRequested) at most once per order, or, for a request held while
+        ACK_PROCESSING, together with PurchaseOrderAccepted when that acknowledgement settles; a refusal is final; `state` is the state it keeps, `reasonCode`
         is CANCEL_AFTER_ACKNOWLEDGEMENT (ADR 0017).'
       contentType: application/cloudevents+json
       tags:
@@ -1189,8 +1190,9 @@ components:
       summary: A cancel request for a vendor-released group; cancels the ISSUED purchase order of that release or refuses (policy AnswerCancelRequest).
       description: >-
         Consumed from order-sourcing. `type` = `com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentCancelRequested`; subject and key = the
-        `assignmentId`. The order is found by (`assignmentId`, `releaseNo`). ISSUED: cancelled (PurchaseOrderCancelled). ACK_PROCESSING, ACCEPTED,
-        SHIPMENT_PROCESSING or SHIPPED: refused once (PurchaseOrderCancelRefused, `reasonCode` CANCEL_AFTER_ACKNOWLEDGEMENT, no state change).
+        `assignmentId`. The order is found by (`assignmentId`, `releaseNo`). ISSUED: cancelled (PurchaseOrderCancelled). ACK_PROCESSING: held until the acknowledgement settles,
+        then answered in the same unit: ACCEPTED refuses (PurchaseOrderCancelRefused), a failed ack cancels (PurchaseOrderCancelled), REJECTED needs no
+        extra answer; a redelivery while held is a no-op. ACCEPTED, SHIPMENT_PROCESSING or SHIPPED: refused once (PurchaseOrderCancelRefused, `reasonCode` CANCEL_AFTER_ACKNOWLEDGEMENT, no state change).
         EXPIRED, REJECTED, CANCELLED or an unknown release: nothing (logged); order-sourcing already has that answer (ADR 0017).
       contentType: application/cloudevents+json
       tags:
@@ -1537,7 +1539,7 @@ components:
                 minimum: 1
               state:
                 type: string
-                enum: [ACK_PROCESSING, ACCEPTED, SHIPMENT_PROCESSING, SHIPPED]
+                enum: [ACCEPTED, SHIPMENT_PROCESSING, SHIPPED]
                 description: The state the purchase order keeps.
               reasonCode:
                 type: string

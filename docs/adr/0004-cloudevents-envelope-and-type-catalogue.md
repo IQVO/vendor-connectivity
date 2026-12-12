@@ -66,7 +66,7 @@ type: com.retailnetwork.partner.vendor-connectivity.returnoutcome.VendorReturnOu
 | `PurchaseOrderRejected` | `poNumber` | the REJECT acknowledgement transaction succeeded | `{poNumber, assignmentId, releaseNo, nodeId, reasonCode, rejectedAt}` | order-sourcing, node-performance |
 | `PurchaseOrderExpired` | `poNumber` | the sweep expired an ISSUED order past `ackBy` | `{poNumber, assignmentId, releaseNo, nodeId, ackBy}` | order-sourcing, node-performance |
 | `PurchaseOrderCancelled` | `poNumber` | CancelPurchaseOrder is saved (events and analytics streams, ADR 0017) | `{poNumber, assignmentId, releaseNo, reason}` | none yet (order-sourcing follow-up), analytics |
-| `PurchaseOrderCancelRefused` | `poNumber` | RefuseCancel is saved (ADR 0017) | `{poNumber, assignmentId, releaseNo, state, reasonCode}` | none yet (order-sourcing follow-up) |
+| `PurchaseOrderCancelRefused` | `poNumber` | RefuseCancel is saved, or a cancel request held while ACK_PROCESSING settles to ACCEPTED (ADR 0017) | `{poNumber, assignmentId, releaseNo, state, reasonCode}` | none yet (order-sourcing follow-up) |
 | `VendorShipmentConfirmed` | `poNumber` | the shipment confirmation transaction succeeded | `{poNumber, assignmentId, nodeId, trackingNumbers[], shippedAt, requiredShipBy}` | order-sourcing, shipping-and-tracking, node-performance |
 | `SubmissionProcessed` | `transactionId` | a submission left PROCESSING (SUCCESS or FAILURE) | `{transactionId, vendorId, kind, status, errorCount}` | node-performance |
 | `InboundReceiptSubmitted` | `shipmentId` | SubmitInboundReceipt accepted a receipt (ADR 0005) | `{transactionId, vendorId, nodeId, shipmentId, receivedAt, cartons[{sscc, status, items[{gtin, qtyEaches}], complianceCodes[]}]}` | seller-inbound, node-performance |
