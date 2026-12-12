@@ -24,7 +24,7 @@ func NewPurchaseOrderRepo(pool *pgxpool.Pool) *PurchaseOrderRepo {
 
 const orderColumns = `po_number, vendor_id, node_id, assignment_id, release_no, order_id, group_no, tier, issued_at, required_ship_by, ack_by, state,
 	lines, ack_decision, ack_reason_code, ack_transaction_id, labels, shipment_transaction_id, shipment_shipped_at, shipment_tracking,
-	cancel_reason, cancelled_at, cancel_refused_at, version`
+	cancel_reason, cancelled_at, cancel_refused_at, cancel_requested_at, cancel_request_reason, version`
 
 // lineJSON is one element of purchase_orders.lines. ownerRef is always
 // written ("" = operator-owned); migration 0004 backfilled it (ADR 0012).
@@ -44,13 +44,14 @@ type labelJSON struct {
 
 func scanOrder(row pgx.Row) (*purchaseorder.PurchaseOrder, error) {
 	var (
-		s                                 purchaseorder.Snapshot
-		lines, labels, tracking           []byte
-		decision, reason, ackTx, shipTx   *string
-		shippedAt, cancelledAt, refusedAt *time.Time
+		s                                              purchaseorder.Snapshot
+		lines, labels, tracking                        []byte
+		decision, reason, ackTx, shipTx                *string
+		shippedAt, cancelledAt, refusedAt, requestedAt *time.Time
+		requestReason                                  *string
 	)
 	err := row.Scan(&s.Number, &s.VendorID, &s.NodeID, &s.AssignmentID, &s.ReleaseNo, &s.OrderID, &s.GroupNo, &s.Tier, &s.IssuedAt, &s.RequiredShipBy,
-		&s.AckBy, &s.State, &lines, &decision, &reason, &ackTx, &labels, &shipTx, &shippedAt, &tracking, &s.CancelReason, &cancelledAt, &refusedAt, &s.Version)
+		&s.AckBy, &s.State, &lines, &decision, &reason, &ackTx, &labels, &shipTx, &shippedAt, &tracking, &s.CancelReason, &cancelledAt, &refusedAt, &requestedAt, &requestReason, &s.Version)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ports.ErrNotFound
 	}
@@ -62,6 +63,9 @@ func scanOrder(row pgx.Row) (*purchaseorder.PurchaseOrder, error) {
 	}
 	if refusedAt != nil {
 		s.CancelRefusedAt = *refusedAt
+	}
+	if requestedAt != nil && requestReason != nil {
+		s.CancelRequest = &purchaseorder.CancelRequest{Reason: *requestReason, At: *requestedAt}
 	}
 	return purchaseorder.Restore(s)
 }
@@ -182,7 +186,11 @@ func (r *PurchaseOrderRepo) Save(ctx context.Context, p *purchaseorder.PurchaseO
 		return err
 	}
 	var decision, reason, ackTx, shipTx *string
-	var shippedAt *time.Time
+	var shippedAt, reqAt *time.Time
+	var reqReason *string
+	if s.CancelRequest != nil {
+		reqAt, reqReason = &s.CancelRequest.At, &s.CancelRequest.Reason
+	}
 	if s.Ack != nil {
 		d, c, t := string(s.Ack.Decision), string(s.Ack.ReasonCode), s.Ack.TransactionID
 		decision, ackTx = &d, &t
@@ -196,15 +204,15 @@ func (r *PurchaseOrderRepo) Save(ctx context.Context, p *purchaseorder.PurchaseO
 	q := queryFor(ctx, r.pool)
 	if s.Version == 1 {
 		_, err := q.Exec(ctx, `INSERT INTO purchase_orders (`+orderColumns+`)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)`,
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26)`,
 			string(s.Number), s.VendorID, s.NodeID, s.AssignmentID, s.ReleaseNo, s.OrderID, s.GroupNo, string(s.Tier), s.IssuedAt, s.RequiredShipBy, s.AckBy,
-			string(s.State), lines, decision, reason, ackTx, labels, shipTx, shippedAt, tracking, s.CancelReason, nullTime(s.CancelledAt), nullTime(s.CancelRefusedAt), s.Version)
+			string(s.State), lines, decision, reason, ackTx, labels, shipTx, shippedAt, tracking, s.CancelReason, nullTime(s.CancelledAt), nullTime(s.CancelRefusedAt), reqAt, reqReason, s.Version)
 		return saveErr(err)
 	}
 	tag, err := q.Exec(ctx, `UPDATE purchase_orders SET state = $2, ack_decision = $3, ack_reason_code = $4, ack_transaction_id = $5, labels = $6,
-			shipment_transaction_id = $7, shipment_shipped_at = $8, shipment_tracking = $9, cancel_reason = $10, cancelled_at = $11, cancel_refused_at = $12, version = $13
-		WHERE po_number = $1 AND version = $14`,
-		string(s.Number), string(s.State), decision, reason, ackTx, labels, shipTx, shippedAt, tracking, s.CancelReason, nullTime(s.CancelledAt), nullTime(s.CancelRefusedAt), s.Version, s.Version-1)
+			shipment_transaction_id = $7, shipment_shipped_at = $8, shipment_tracking = $9, cancel_reason = $10, cancelled_at = $11, cancel_refused_at = $12, cancel_requested_at = $13, cancel_request_reason = $14, version = $15
+		WHERE po_number = $1 AND version = $16`,
+		string(s.Number), string(s.State), decision, reason, ackTx, labels, shipTx, shippedAt, tracking, s.CancelReason, nullTime(s.CancelledAt), nullTime(s.CancelRefusedAt), reqAt, reqReason, s.Version, s.Version-1)
 	return updated(tag, err)
 }
 

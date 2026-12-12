@@ -55,6 +55,10 @@ func savedFullLifecycle(t *testing.T, ctx context.Context, e Env) {
 				Lines: []purchaseorder.AckLine{{LineNo: 1, Quantity: 2}, {LineNo: 2, Quantity: 1}}}, T0)
 			return err
 		},
+		func(p *purchaseorder.PurchaseOrder) error { // a cancel request held while ACK_PROCESSING (ADR 0017)
+			_, err := p.DeferCancel("cancel requested: CUSTOMER_REQUEST", T0.Add(30*time.Second))
+			return err
+		},
 		func(p *purchaseorder.PurchaseOrder) error {
 			_, err := p.ApplyAckOutcome(true, T0.Add(time.Minute))
 			return err

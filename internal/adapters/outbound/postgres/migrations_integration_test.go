@@ -71,8 +71,8 @@ func seedBeforeOwnerRef(t *testing.T) (url string, pool *pgtest.Pool, old, selle
 	o := repocontract.NewOrder(t, "asg-old", "V-1", "n-1", repocontract.T0)
 	s := repocontract.NewOrder(t, "asg-seller", "V-1", "n-1", repocontract.T0)
 	// The repository writes every column of today's schema; columns added by a
-	// later migration (0007 cancel_refused_at) exist only while seeding.
-	if _, err := pool.Exec(ctx, `ALTER TABLE purchase_orders ADD COLUMN cancel_refused_at TIMESTAMPTZ`); err != nil {
+	// later migration (0007 cancel_refused_at, cancel_requested_at, cancel_request_reason) exist only while seeding.
+	if _, err := pool.Exec(ctx, `ALTER TABLE purchase_orders ADD COLUMN cancel_refused_at TIMESTAMPTZ, ADD COLUMN cancel_requested_at TIMESTAMPTZ, ADD COLUMN cancel_request_reason TEXT`); err != nil {
 		t.Fatal(err)
 	}
 	for _, p := range []*purchaseorder.PurchaseOrder{o, s} {
@@ -80,7 +80,7 @@ func seedBeforeOwnerRef(t *testing.T) (url string, pool *pgtest.Pool, old, selle
 			t.Fatal(err)
 		}
 	}
-	if _, err := pool.Exec(ctx, `ALTER TABLE purchase_orders DROP COLUMN cancel_refused_at`); err != nil {
+	if _, err := pool.Exec(ctx, `ALTER TABLE purchase_orders DROP COLUMN cancel_refused_at, DROP COLUMN cancel_requested_at, DROP COLUMN cancel_request_reason`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := pool.Exec(ctx, `UPDATE purchase_orders SET lines = (SELECT jsonb_agg(l - 'ownerRef' ORDER BY ord)
