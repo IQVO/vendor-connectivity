@@ -91,25 +91,34 @@ func checkDecision(in AckInput) error {
 // ApplyAckOutcome applies the outcome of the acknowledgement transaction
 // (ProcessSubmission): success moves ACK_PROCESSING to ACCEPTED or REJECTED by the
 // decision and raises PurchaseOrderAccepted or PurchaseOrderRejected; a failed
-// transaction returns the order to ISSUED and raises nothing.
+// transaction returns the order to ISSUED and raises nothing. A cancel request
+// held while processing (DeferCancel) is answered here, in the same unit of
+// work: refused on ACCEPTED, cancelled on ISSUED, dropped on REJECTED.
 func (p *PurchaseOrder) ApplyAckOutcome(success bool, now time.Time) ([]shared.Event, error) {
 	if p.state != AckProcessing {
 		return nil, fmt.Errorf("%w: no acknowledgement is processing (state %s)", shared.ErrIllegalTransition, p.state)
 	}
+	evs := p.settleAck(success, now)
+	answer, err := p.answerPendingCancel(now)
+	return append(evs, answer...), err
+}
+
+// settleAck moves ACK_PROCESSING to ISSUED, ACCEPTED or REJECTED.
+func (p *PurchaseOrder) settleAck(success bool, now time.Time) []shared.Event {
 	if !success {
 		p.state, p.ack = Issued, nil
 		p.version++
-		return nil, nil
+		return nil
 	}
 	h := func() shared.Header { return shared.Header{Version: p.version, At: now.UTC()} }
 	if p.ack.Decision == Accept {
 		p.state = Accepted
 		p.version++
 		return []shared.Event{PurchaseOrderAccepted{Header: h(), PONumber: p.number, AssignmentID: p.assignmentID, ReleaseNo: p.releaseNo,
-			NodeID: p.nodeID, AcceptedAt: now.UTC(), TransactionID: p.ack.TransactionID}}, nil
+			NodeID: p.nodeID, AcceptedAt: now.UTC(), TransactionID: p.ack.TransactionID}}
 	}
 	p.state = Rejected
 	p.version++
 	return []shared.Event{PurchaseOrderRejected{Header: h(), PONumber: p.number, AssignmentID: p.assignmentID, ReleaseNo: p.releaseNo,
-		NodeID: p.nodeID, ReasonCode: p.ack.ReasonCode, RejectedAt: now.UTC()}}, nil
+		NodeID: p.nodeID, ReasonCode: p.ack.ReasonCode, RejectedAt: now.UTC()}}
 }

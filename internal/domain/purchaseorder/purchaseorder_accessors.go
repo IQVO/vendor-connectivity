@@ -74,6 +74,10 @@ func (p *PurchaseOrder) CancelReason() string { return p.cancelReason }
 // CancelRefusedAt returns when a cancel request was refused; zero when none was.
 func (p *PurchaseOrder) CancelRefusedAt() time.Time { return p.cancelRefusedAt }
 
+// CancelRequestPending reports whether a cancel request waits for the
+// acknowledgement to settle (DeferCancel).
+func (p *PurchaseOrder) CancelRequestPending() bool { return p.cancelRequest != nil }
+
 // Snapshot returns the persisted form.
 func (p *PurchaseOrder) Snapshot() Snapshot {
 	s := Snapshot{
@@ -83,6 +87,10 @@ func (p *PurchaseOrder) Snapshot() Snapshot {
 	}
 	if a, ok := p.Ack(); ok {
 		s.Ack = &a
+	}
+	if p.cancelRequest != nil {
+		r := *p.cancelRequest
+		s.CancelRequest = &r
 	}
 	if sh, ok := p.Shipment(); ok {
 		s.Shipment = &sh

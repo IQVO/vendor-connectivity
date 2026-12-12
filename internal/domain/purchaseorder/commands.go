@@ -133,6 +133,9 @@ func checkShipment(s Snapshot, rule stateRule) error {
 }
 
 func checkCancel(s Snapshot, rule stateRule) error {
+	if err := checkCancelRequest(s); err != nil {
+		return err
+	}
 	if !rule.cancelled {
 		if s.CancelReason != "" || !s.CancelledAt.IsZero() {
 			return errors.New("this state holds no cancellation")
@@ -141,6 +144,22 @@ func checkCancel(s Snapshot, rule stateRule) error {
 	}
 	if !shared.ValidTextN(s.CancelReason, MaxReason) || s.CancelledAt.IsZero() {
 		return errors.New("a cancelled order needs a reason and cancelledAt")
+	}
+	return nil
+}
+
+// checkCancelRequest: only an ACK_PROCESSING order holds a pending cancel
+// request, and it carries a valid reason and when it arrived.
+func checkCancelRequest(s Snapshot) error {
+	r := s.CancelRequest
+	if r == nil {
+		return nil
+	}
+	if s.State != AckProcessing {
+		return errors.New("only an ACK_PROCESSING order holds a pending cancel request")
+	}
+	if !shared.ValidTextN(r.Reason, MaxReason) || r.At.IsZero() {
+		return errors.New("a pending cancel request needs a reason and when it arrived")
 	}
 	return nil
 }

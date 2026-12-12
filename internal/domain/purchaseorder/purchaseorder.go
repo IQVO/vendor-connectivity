@@ -171,7 +171,17 @@ type PurchaseOrder struct {
 	cancelledAt    time.Time
 	// cancelRefusedAt is when a cancel request was refused (RefuseCancel); zero until then.
 	cancelRefusedAt time.Time
-	version         int64
+	// cancelRequest is a cancel request held while the acknowledgement is
+	// processing (DeferCancel); ApplyAckOutcome answers and clears it.
+	cancelRequest *CancelRequest
+	version       int64
+}
+
+// CancelRequest is a cancel request held on an ACK_PROCESSING order until the
+// acknowledgement settles (ADR 0017).
+type CancelRequest struct {
+	Reason string
+	At     time.Time
 }
 
 // Snapshot is the persisted form of a purchase order. Restore validates it.
@@ -195,6 +205,7 @@ type Snapshot struct {
 	CancelReason    string
 	CancelledAt     time.Time
 	CancelRefusedAt time.Time
+	CancelRequest   *CancelRequest
 	Version         int64
 }
 
@@ -292,6 +303,9 @@ func build(s Snapshot) (*PurchaseOrder, error) {
 	if s.Ack != nil {
 		a := *s.Ack
 		p.ack = &a
+	}
+	if s.CancelRequest != nil {
+		p.cancelRequest = &CancelRequest{Reason: s.CancelRequest.Reason, At: s.CancelRequest.At.UTC()}
 	}
 	if s.Shipment != nil {
 		sh := *s.Shipment

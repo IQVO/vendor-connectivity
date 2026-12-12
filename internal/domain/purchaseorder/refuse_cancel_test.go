@@ -9,7 +9,7 @@ import (
 )
 
 func TestRefuseCancelByState(t *testing.T) {
-	refusable := map[State]bool{AckProcessing: true, Accepted: true, ShipmentProcessing: true, Shipped: true}
+	refusable := map[State]bool{Accepted: true, ShipmentProcessing: true, Shipped: true}
 	for _, st := range allStates {
 		p := inState(t, st)
 		before := p.Snapshot()
