@@ -118,6 +118,25 @@ func TestEncoder_MintsAFreshUUIDPerEvent(t *testing.T) {
 	}
 }
 
+func TestEncoder_CancelRefusedCarriesTheOrderState(t *testing.T) {
+	for _, st := range []purchaseorder.State{purchaseorder.Accepted, purchaseorder.ShipmentProcessing, purchaseorder.Shipped} {
+		msgs, err := encoder().Encode(purchaseorder.PurchaseOrderCancelRefused{Header: hdr(), PONumber: "PO-asg-1-1", AssignmentID: "asg-1", ReleaseNo: 1,
+			State: st, ReasonCode: purchaseorder.CancelAfterAcknowledgement})
+		if err != nil || len(msgs) != 1 {
+			t.Fatalf("Encode: %v %d", err, len(msgs))
+		}
+		var env struct {
+			Data struct{ State string } `json:"data"`
+		}
+		if err := json.Unmarshal(msgs[0].Value, &env); err != nil {
+			t.Fatal(err)
+		}
+		if env.Data.State != string(st) {
+			t.Errorf("data.state = %q, want %q", env.Data.State, st)
+		}
+	}
+}
+
 type unknown struct{ shared.Header }
 
 func (unknown) EventName() string { return "Unknown" }
