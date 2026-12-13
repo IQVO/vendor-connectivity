@@ -54,13 +54,42 @@ type PurchaseOrderExpired struct {
 	AckBy        time.Time
 }
 
-// PurchaseOrderCancelled is raised by Cancel (analytics only).
+// PurchaseOrderCancelled is raised by Cancel (integration and analytics streams).
 type PurchaseOrderCancelled struct {
 	shared.Header
 	PONumber     Number
 	AssignmentID string
+	ReleaseNo    int
 	Reason       string
 }
+
+// CancelRefusalReason says why a cancel request was refused.
+type CancelRefusalReason string
+
+// CancelAfterAcknowledgement: the vendor already acknowledged the order.
+const CancelAfterAcknowledgement CancelRefusalReason = "CANCEL_AFTER_ACKNOWLEDGEMENT"
+
+// PurchaseOrderCancelRefused is raised by RefuseCancel: a cancel request
+// reached an order the vendor already acknowledged, so it stays as it is.
+type PurchaseOrderCancelRefused struct {
+	shared.Header
+	PONumber     Number
+	AssignmentID string
+	ReleaseNo    int
+	State        State
+	ReasonCode   CancelRefusalReason
+}
+
+// EventName returns "PurchaseOrderCancelRefused".
+func (PurchaseOrderCancelRefused) EventName() string { return "PurchaseOrderCancelRefused" }
+
+// Entity returns "purchaseorder".
+func (PurchaseOrderCancelRefused) Entity() string { return Entity }
+
+// SubjectID returns the poNumber.
+func (e PurchaseOrderCancelRefused) SubjectID() string { return string(e.PONumber) }
+
+var _ shared.Event = PurchaseOrderCancelRefused{}
 
 // VendorShipmentConfirmed is raised when the confirmation transaction succeeds.
 type VendorShipmentConfirmed struct {

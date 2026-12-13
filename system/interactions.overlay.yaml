@@ -154,6 +154,54 @@ interactions:
       purpose: Announce the SUCCESS or FAILURE outcome of a vendor transaction (Submission) the vendor reconciles.
       criticality: best-effort
       onFailure: outbox-retry
+  - id: process-submission-publish-purchase-order-cancel-refused
+    technology: event.publish
+    operation:
+      asset: vendor-connectivity/asyncapi
+      id: publishVendorConnectivityEvents
+      effect: write
+      event: { channel: retailnetwork.vendor-connectivity.events, type: com.retailnetwork.partner.vendor-connectivity.purchaseorder.PurchaseOrderCancelRefused }
+    business:
+      capability: purchase-order.cancellation
+      process: purchase-order-cancellation
+      useCase: Service
+      triggers:
+        - { kind: schedule, ref: submission processor, actor: system }
+      purpose: Answer a cancel request held while the acknowledgement was processing; the acknowledgement ended ACCEPTED, so the cancel is refused once (CANCEL_AFTER_ACKNOWLEDGEMENT, ADR 0017).
+      criticality: important
+      onFailure: outbox-retry
+  - id: process-submission-publish-purchase-order-cancelled
+    technology: event.publish
+    operation:
+      asset: vendor-connectivity/asyncapi
+      id: publishVendorConnectivityEvents
+      effect: write
+      event: { channel: retailnetwork.vendor-connectivity.events, type: com.retailnetwork.partner.vendor-connectivity.purchaseorder.PurchaseOrderCancelled }
+    business:
+      capability: purchase-order.cancellation
+      process: purchase-order-cancellation
+      useCase: Service
+      triggers:
+        - { kind: schedule, ref: submission processor, actor: system }
+      purpose: Answer a cancel request held while the acknowledgement was processing; the acknowledgement failed, so the purchase order is cancelled in the same unit (ADR 0017).
+      criticality: important
+      onFailure: outbox-retry
+  - id: process-submission-publish-purchase-order-cancelled-analytics
+    technology: event.publish
+    operation:
+      asset: vendor-connectivity/asyncapi
+      id: publishVendorConnectivityAnalytics
+      effect: write
+      event: { channel: retailnetwork.vendor-connectivity.analytics, type: com.retailnetwork.partner.vendor-connectivity.purchaseorder.PurchaseOrderCancelled }
+    business:
+      capability: purchase-order.cancellation
+      process: purchase-order-cancellation
+      useCase: Service
+      triggers:
+        - { kind: schedule, ref: submission processor, actor: system }
+      purpose: Analytics copy of the purchase order cancelled when a held cancel request is answered after a failed acknowledgement (ADR 0017).
+      criticality: best-effort
+      onFailure: outbox-retry
 
   # --- Service.ExpireUnacknowledged (expiry sweeper loop)
   - id: expire-unacknowledged-publish-purchase-order-expired
@@ -173,7 +221,23 @@ interactions:
       criticality: best-effort
       onFailure: outbox-retry
 
-  # --- Service.CancelOnSourcingCancel (consumer policy; analytics channel only)
+  # --- Service.CancelOnSourcingCancel (consumer policy; events and analytics channels)
+  - id: cancel-on-sourcing-cancel-publish-purchase-order-cancelled
+    technology: event.publish
+    operation:
+      asset: vendor-connectivity/asyncapi
+      id: publishVendorConnectivityEvents
+      effect: write
+      event: { channel: retailnetwork.vendor-connectivity.events, type: com.retailnetwork.partner.vendor-connectivity.purchaseorder.PurchaseOrderCancelled }
+    business:
+      capability: purchase-order.cancellation
+      process: purchase-order-cancellation
+      useCase: Service
+      triggers:
+        - { kind: event, ref: com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentCancelled, actor: system }
+      purpose: Tell order-sourcing that the ISSUED purchase order was cancelled because order-sourcing cancelled the fulfillment (policy CancelOnSourcingCancel).
+      criticality: best-effort
+      onFailure: outbox-retry
   - id: cancel-on-sourcing-cancel-publish-purchase-order-cancelled-analytics
     technology: event.publish
     operation:
@@ -187,11 +251,27 @@ interactions:
       useCase: Service
       triggers:
         - { kind: event, ref: com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentCancelled, actor: system }
-      purpose: Analytics-only fact that an ISSUED purchase order was cancelled because order-sourcing cancelled the fulfillment (policy CancelOnSourcingCancel).
+      purpose: Analytics copy of the fact that an ISSUED purchase order was cancelled because order-sourcing cancelled the fulfillment (policy CancelOnSourcingCancel).
       criticality: best-effort
       onFailure: outbox-retry
 
-  # --- Service.CancelOnReleaseWithdrawn (consumer policy; analytics channel only)
+  # --- Service.CancelOnReleaseWithdrawn (consumer policy; events and analytics channels)
+  - id: cancel-on-release-withdrawn-publish-purchase-order-cancelled
+    technology: event.publish
+    operation:
+      asset: vendor-connectivity/asyncapi
+      id: publishVendorConnectivityEvents
+      effect: write
+      event: { channel: retailnetwork.vendor-connectivity.events, type: com.retailnetwork.partner.vendor-connectivity.purchaseorder.PurchaseOrderCancelled }
+    business:
+      capability: purchase-order.cancellation
+      process: purchase-order-cancellation
+      useCase: Service
+      triggers:
+        - { kind: event, ref: com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentReleaseWithdrawn, actor: system }
+      purpose: Tell order-sourcing that the ISSUED purchase order was cancelled because its release was withdrawn (policy CancelOnReleaseWithdrawn, ADR 0013).
+      criticality: best-effort
+      onFailure: outbox-retry
   - id: cancel-on-release-withdrawn-publish-purchase-order-cancelled-analytics
     technology: event.publish
     operation:
@@ -205,7 +285,58 @@ interactions:
       useCase: Service
       triggers:
         - { kind: event, ref: com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentReleaseWithdrawn, actor: system }
-      purpose: Analytics-only fact that an ISSUED purchase order was cancelled because its release was withdrawn (policy CancelOnReleaseWithdrawn, ADR 0013).
+      purpose: Analytics copy of the fact that an ISSUED purchase order was cancelled because its release was withdrawn (policy CancelOnReleaseWithdrawn, ADR 0013).
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- Service.AnswerCancelRequest (consumer policy, ADR 0017)
+  - id: answer-cancel-request-publish-purchase-order-cancelled
+    technology: event.publish
+    operation:
+      asset: vendor-connectivity/asyncapi
+      id: publishVendorConnectivityEvents
+      effect: write
+      event: { channel: retailnetwork.vendor-connectivity.events, type: com.retailnetwork.partner.vendor-connectivity.purchaseorder.PurchaseOrderCancelled }
+    business:
+      capability: purchase-order.cancellation
+      process: purchase-order-cancellation
+      useCase: Service
+      triggers:
+        - { kind: event, ref: com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentCancelRequested, actor: system }
+      purpose: Tell order-sourcing that the ISSUED purchase order of the requested release was cancelled (policy AnswerCancelRequest).
+      criticality: important
+      onFailure: outbox-retry
+
+  - id: answer-cancel-request-publish-purchase-order-cancel-refused
+    technology: event.publish
+    operation:
+      asset: vendor-connectivity/asyncapi
+      id: publishVendorConnectivityEvents
+      effect: write
+      event: { channel: retailnetwork.vendor-connectivity.events, type: com.retailnetwork.partner.vendor-connectivity.purchaseorder.PurchaseOrderCancelRefused }
+    business:
+      capability: purchase-order.cancellation
+      process: purchase-order-cancellation
+      useCase: Service
+      triggers:
+        - { kind: event, ref: com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentCancelRequested, actor: system }
+      purpose: Tell order-sourcing, once, that the vendor already acknowledged the purchase order, so the cancel is refused (CANCEL_AFTER_ACKNOWLEDGEMENT).
+      criticality: important
+      onFailure: outbox-retry
+  - id: answer-cancel-request-publish-purchase-order-cancelled-analytics
+    technology: event.publish
+    operation:
+      asset: vendor-connectivity/asyncapi
+      id: publishVendorConnectivityAnalytics
+      effect: write
+      event: { channel: retailnetwork.vendor-connectivity.analytics, type: com.retailnetwork.partner.vendor-connectivity.purchaseorder.PurchaseOrderCancelled }
+    business:
+      capability: purchase-order.cancellation
+      process: purchase-order-cancellation
+      useCase: Service
+      triggers:
+        - { kind: event, ref: com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentCancelRequested, actor: system }
+      purpose: Analytics copy of the purchase order cancelled by a cancel request (policy AnswerCancelRequest, ADR 0017).
       criticality: best-effort
       onFailure: outbox-retry
 
@@ -416,8 +547,9 @@ subscriptions:
           - com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentReleasedToNode
           - com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentCancelled
           - com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentReleaseWithdrawn
+          - com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentCancelRequested
     business:
       capability: purchase-order.issuance
       process: purchase-order-issuance
       useCases: [Service]
-      purpose: Issue a purchase order when fulfillment is released to a VENDOR node (IssueOnRelease) and cancel the ISSUED order when the fulfillment is cancelled or its release withdrawn (CancelOnSourcingCancel, CancelOnReleaseWithdrawn).
+      purpose: Issue a purchase order when fulfillment is released to a VENDOR node (IssueOnRelease), cancel the ISSUED order when the fulfillment is cancelled or its release withdrawn (CancelOnSourcingCancel, CancelOnReleaseWithdrawn), and answer a cancel request by cancelling or refusing (AnswerCancelRequest, ADR 0017).

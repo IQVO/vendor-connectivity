@@ -16,8 +16,9 @@ import (
 	"github.com/claudioed/vendor-connectivity/internal/domain/vendor"
 )
 
-// Topics this service publishes to (apis/asyncapi.yaml). Only the cancellation
-// event goes to the analytics stream (ADR 0004).
+// Topics this service publishes to (apis/asyncapi.yaml). Every event goes to
+// the integration topic; the cancellation also goes to the analytics stream
+// (ADR 0004, ADR 0017).
 const (
 	TopicEvents    = "retailnetwork.vendor-connectivity.events"
 	TopicAnalytics = "retailnetwork.vendor-connectivity.analytics"
@@ -93,7 +94,16 @@ type expiredData struct {
 type cancelledData struct {
 	PONumber     string `json:"poNumber"`
 	AssignmentID string `json:"assignmentId"`
+	ReleaseNo    int    `json:"releaseNo"`
 	Reason       string `json:"reason"`
+}
+
+type cancelRefusedData struct {
+	PONumber     string `json:"poNumber"`
+	AssignmentID string `json:"assignmentId"`
+	ReleaseNo    int    `json:"releaseNo"`
+	State        string `json:"state"`
+	ReasonCode   string `json:"reasonCode"`
 }
 
 type shipmentData struct {
@@ -203,17 +213,28 @@ func (e *Encoder) Encode(events ...shared.Event) ([]outbox.Message, error) {
 		if err != nil {
 			return nil, err
 		}
-		stream, topic := cloudevents.StreamEvents, TopicEvents
-		if _, analytics := ev.(purchaseorder.PurchaseOrderCancelled); analytics {
-			stream, topic = cloudevents.StreamAnalytics, TopicAnalytics
+		for _, r := range routesFor(ev) {
+			msg, err := buildMessage(ev, newID(), r.topic, r.stream, data)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, msg)
 		}
-		msg, err := buildMessage(ev, newID(), topic, stream, data)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, msg)
 	}
 	return out, nil
+}
+
+type route struct{ stream, topic string }
+
+// routesFor is where an event goes: the integration topic, and for
+// PurchaseOrderCancelled also the analytics topic (ADR 0004, ADR 0017). Each
+// route is its own CloudEvent with its own id and dataschema.
+func routesFor(ev shared.Event) []route {
+	events := route{cloudevents.StreamEvents, TopicEvents}
+	if _, both := ev.(purchaseorder.PurchaseOrderCancelled); both {
+		return []route{events, {cloudevents.StreamAnalytics, TopicAnalytics}}
+	}
+	return []route{events}
 }
 
 func buildMessage(ev shared.Event, id, topic, stream string, data any) (outbox.Message, error) {
@@ -277,7 +298,10 @@ func purchaseOrderPayload(ev shared.Event) (any, error) {
 	case purchaseorder.PurchaseOrderExpired:
 		return expiredData{PONumber: string(e.PONumber), AssignmentID: e.AssignmentID, ReleaseNo: e.ReleaseNo, NodeID: e.NodeID, AckBy: ts(e.AckBy)}, nil
 	case purchaseorder.PurchaseOrderCancelled:
-		return cancelledData{PONumber: string(e.PONumber), AssignmentID: e.AssignmentID, Reason: e.Reason}, nil
+		return cancelledData{PONumber: string(e.PONumber), AssignmentID: e.AssignmentID, ReleaseNo: e.ReleaseNo, Reason: e.Reason}, nil
+	case purchaseorder.PurchaseOrderCancelRefused:
+		return cancelRefusedData{PONumber: string(e.PONumber), AssignmentID: e.AssignmentID, ReleaseNo: e.ReleaseNo,
+			State: string(e.State), ReasonCode: string(e.ReasonCode)}, nil
 	case purchaseorder.VendorShipmentConfirmed:
 		return shipmentData{PONumber: string(e.PONumber), AssignmentID: e.AssignmentID, NodeID: e.NodeID, TrackingNumbers: e.TrackingNumbers,
 			ShippedAt: ts(e.ShippedAt), RequiredShipBy: ts(e.RequiredShipBy)}, nil
