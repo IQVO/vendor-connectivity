@@ -126,6 +126,7 @@ func InitializeScenario(sc *godog.ScenarioContext) {
 	registerThen(sc, w)
 	registerWave2(sc, w)
 	registerWithdrawn(sc, w)
+	registerCancelRequest(sc, w)
 	registerInbound(sc, w)
 	registerRules(sc, w)
 }

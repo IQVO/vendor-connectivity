@@ -135,6 +135,14 @@ type ReleaseWithdrawn struct {
 	Reason       string
 }
 
+// CancelRequested carries the FulfillmentCancelRequested facts this context
+// uses (ADR 0017): the release whose purchase order answers the request.
+type CancelRequested struct {
+	AssignmentID string
+	ReleaseNo    int
+	Reason       string
+}
+
 // NodeRegisteredFacts carries NodeRegistered.
 type NodeRegisteredFacts struct {
 	NodeID, NodeType, Subtype, Operator, VendorID, VendorNodeCode, RegionID, Timezone string

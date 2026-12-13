@@ -31,6 +31,8 @@ const (
 	TypeFulfillmentCancl = "com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentCancelled"
 	// TypeReleaseWithdrawn: a merged release is dissolved before the vendor acknowledged it (ADR 0013).
 	TypeReleaseWithdrawn = "com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentReleaseWithdrawn"
+	// TypeCancelRequested: a cancel request for a vendor-released group waits for this context's answer (ADR 0017).
+	TypeCancelRequested = "com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentCancelRequested"
 )
 
 // Wire payloads (only the fields this context relies on).
@@ -83,8 +85,9 @@ type cancelledData struct {
 	Reason       string `json:"reason"`
 }
 
-// withdrawnData is FulfillmentReleaseWithdrawn (ADR 0013); orderId, groupNo and
-// withdrawnAt are not needed: the release is found by (assignmentId, releaseNo).
+// withdrawnData is FulfillmentReleaseWithdrawn (ADR 0013) and also the shape of
+// FulfillmentCancelRequested (ADR 0017); orderId, groupNo and withdrawnAt are
+// not needed: the release is found by (assignmentId, releaseNo).
 type withdrawnData struct {
 	AssignmentID string `json:"assignmentId"`
 	ReleaseNo    int    `json:"releaseNo"`
@@ -170,6 +173,13 @@ func SourcingHandlers(svc *usecases.Service, logger *slog.Logger) map[string]Han
 				return err
 			}
 			return svc.CancelOnReleaseWithdrawn(ctx, e.ID(), e.Type(), requests.ReleaseWithdrawn{AssignmentID: d.AssignmentID, ReleaseNo: d.ReleaseNo, Reason: d.Reason})
+		},
+		TypeCancelRequested: func(ctx context.Context, e ce.Event) error {
+			d, err := decodeData[withdrawnData](e)
+			if err != nil {
+				return err
+			}
+			return svc.AnswerCancelRequest(ctx, e.ID(), e.Type(), requests.CancelRequested{AssignmentID: d.AssignmentID, ReleaseNo: d.ReleaseNo, Reason: d.Reason})
 		},
 	}
 }
