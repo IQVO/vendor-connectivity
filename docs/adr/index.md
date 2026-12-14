@@ -27,7 +27,8 @@ The *Status* column is copied from each ADR's own `## Status` section.
 | [0011](./0011-agent-authority-levels-and-complete-mcp-surface.md) | agent authority levels and complete MCP surface | Accepted (2026-11-02) |
 | [0012](./0012-purchase-order-lines-name-the-stock-owner.md) | Purchase-order lines name the stock owner | Accepted (2026-11-08) |
 | [0013](./0013-cancel-the-purchase-order-when-a-release-is-withdrawn.md) | Cancel the purchase order when a release is withdrawn | Accepted (2026-11-10) |
-| [0014](./0014-return-advices-and-outcomes.md) | return advices and return outcomes | Accepted (2026-11-14) |
+| [0014](./0014-return-advices-and-outcomes.md) | return advices and return outcomes | Accepted (2026-11-14). Status note: its "inert consumer (empty topic, empty assignment)" before customer-returns exists no longer holds; consumers wait for their topic ([ADR 0018](./0018-consumers-wait-for-their-topics-before-joining.md)) |
 | [0015](./0015-idempotency-replay-classes.md) | every problem type has a replay class; a retryable refusal is not stored under the Idempotency-Key | Accepted (2026-11-18) |
 | [0016](./0016-retry-the-refusals-a-callee-releases.md) | retry the refusals a callee releases under its Idempotency-Key (consumer half of the replay-class rule) | Accepted (2026-11-19) |
 | [0017](./0017-answer-a-cancel-request-for-a-released-purchase-order.md) | Answer a cancel request for a released purchase order | Accepted (2026-12-12) |
+| [0018](./0018-consumers-wait-for-their-topics-before-joining.md) | Every Kafka consumer (all six, built by `newConsumer`) waits for its topic to exist before building its reader and joining its group (kafka-go joins inside `NewReader`; a topic missing then is never picked up): metadata poll, 250 ms to 5 s backoff, no upper bound, clean cancel, never creates a topic, `/readyz` unchanged; red-first integration test | Accepted (2026-12-13) |
