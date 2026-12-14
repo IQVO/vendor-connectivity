@@ -151,12 +151,15 @@ flowchart TB
     P2["Policy: CancelOnSourcingCancel<br/>only while ISSUED"]:::policy
     C2["Cancel"]:::command
     E2["PurchaseOrderCancelled"]:::event
-    A["analytics only"]:::external
-    H2["Hotspot H2: cancel after<br/>acknowledgement is refused:<br/>PurchaseOrderCancelRefused (ADR 0017)"]:::hotspot
+    A["analytics"]:::external
+    OS3["order-sourcing<br/>AnswerCancelRequest"]:::external
+    H2["Hotspot H2 (answered): cancel after<br/>acknowledgement is refused:<br/>PurchaseOrderCancelRefused (ADR 0017)"]:::hotspot
     T --> P1 --> C1 --> G1
     G1 --> E1 --> OS1
     OS2 --> E0 --> P2 --> C2 --> G1
     G1 --> E2 --> A
+    E2 --> OS3
+    H2 -.- OS3
     C2 -.- H2
     classDef actor fill:#fff59d,stroke:#b59f00,color:#000
     classDef command fill:#a5d8ff,stroke:#1c7ed6,color:#000
@@ -267,7 +270,7 @@ goes out for every processed write (board 2).
 | `IssueOnRelease`, `CancelOnSourcingCancel`, `ExpireUnacknowledged`, `Knobs` | Policy | `usecases.Service` and `usecases.Knobs` |
 | `VendorNodeView`, `ListingView`, purchase-order poll | Read Model | `network.Node`, `network.Listing`; `GET /vendor/purchase-orders` |
 | H1: `ackBy` needs `handlingTime` | Hotspot, resolved | `NodeOperationalProfileDeclared` is consumed and stored as `handling_time_minutes` on `vendor_nodes`; `purchaseorder.ComputeAckBy` uses it |
-| H2: cancel after acknowledgement is refused | Hotspot, answered (ADR 0017); open until order-sourcing consumes the answer | `FulfillmentCancelRequested` is answered by policy `AnswerCancelRequest`: an ISSUED order is cancelled (`PurchaseOrderCancelled`, now also on the integration topic), an accepted one raises `PurchaseOrderCancelRefused` once (`cancelRefusedAt`, no state change), and an ACK_PROCESSING one holds the request until the ack settles (ACCEPTED refuses, a failed ack cancels, REJECTED needs no answer). `CancelOnSourcingCancel` on `FulfillmentCancelled` still only logs a refusal |
+| H2: cancel after acknowledgement is refused | Hotspot, resolved (ADR 0017); order-sourcing consumes both answers | `FulfillmentCancelRequested` is answered by policy `AnswerCancelRequest`: an ISSUED order is cancelled (`PurchaseOrderCancelled`, now also on the integration topic), an accepted one raises `PurchaseOrderCancelRefused` once (`cancelRefusedAt`, no state change), and an ACK_PROCESSING one holds the request until the ack settles (ACCEPTED refuses, a failed ack cancels, REJECTED needs no answer). `CancelOnSourcingCancel` on `FulfillmentCancelled` still only logs a refusal |
 | H3: label is synchronous | Hotspot, kept by design | `POST /vendor/shipping-labels` answers `200` with the labels; it calls shipping-and-tracking inline |
 | H4: suspension had no route, event or effect | Hotspot, resolved | `POST /vendors/{vendorId}/suspensions` and `POST /vendors/{vendorId}/reinstatements`, `VendorSuspended` and `VendorReinstated`, `vendor.Account.EnsureActive` before every write |
 | H5: vendor never learns its `nodeId` | Hotspot, resolved | `GET /vendor/transactions/{transactionId}` returns `nodeId` (`result_node_id`) |

@@ -479,7 +479,6 @@ components:
             nodeId: node-0f3a91
             ackBy: '2026-10-22T16:00:00Z'
     PurchaseOrderCancelled:
-      x-no-consumer-reason: 'ADR 0017: order-sourcing starts consuming the cancel answer in a follow-up; until then its answer timeout cancels the group'
       name: PurchaseOrderCancelled
       title: PurchaseOrderCancelled
       summary: An ISSUED purchase order was cancelled because order-sourcing cancelled the assignment, withdrew the release or asked to cancel it.
@@ -510,7 +509,6 @@ components:
             releaseNo: 1
             reason: customer cancelled
     PurchaseOrderCancelRefused:
-      x-no-consumer-reason: 'ADR 0017: order-sourcing starts consuming the cancel answer in a follow-up; until then its answer timeout cancels the group'
       name: PurchaseOrderCancelRefused
       title: PurchaseOrderCancelRefused
       summary: A cancel request reached a purchase order the vendor already accepted; the order stays as it is.
