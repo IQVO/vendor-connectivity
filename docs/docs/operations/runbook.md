@@ -60,7 +60,8 @@ the orchestrator restarts it (`watchWorkers`); it never sits "alive" with a dead
   migrations key is `optional: true`, the binary falls back to `DATABASE_URL`).
   Embedded migrations run at boot with backoff (`internal/bootretry`).
 - **Kafka** — `KAFKA_BROKERS` (required): relay sink, the five consumers, `/readyz`.
-  Topics are auto-created by the first writer (`AllowAutoTopicCreation: true`,
+  Topics are auto-created by the first writer; a consumer waits for its topic to exist before
+  joining its group ([ADR 0018](/docs/adr/0018-consumers-wait-for-their-topics-before-joining)) (`AllowAutoTopicCreation: true`,
   `internal/adapters/outbound/kafka/writer.go`). Publishes
   `retailnetwork.vendor-connectivity.events` (`.../outbound/kafka/encoder.go`);
   dead letters go to `<topic>.dlq` (`.../inbound/kafka/deadletter.go`).
@@ -170,8 +171,9 @@ they are not operational tuning — keep them unset in normal operation.
   `UPDATE outbox_events SET attempts = 0 WHERE id = <id>;`
 - **Consumer lag or retry logs.** The three consumed topics belong to their
   producers; if a producer has not written yet, its topic does not exist (topics are
-  auto-created by the first writer) and the consumer only logs reader retries —
-  benign. A transient handler failure retries the SAME message with capped
+  auto-created by the first writer) and the consumer waits, logging
+  `consumed topics do not exist yet; the consumer group has not joined` at most every ~10 s, then joins by
+  itself, no restart ([ADR 0018](/docs/adr/0018-consumers-wait-for-their-topics-before-joining)) — benign. A transient handler failure retries the SAME message with capped
   exponential backoff (200ms doubling, cap 5s) up to 5 attempts, then dead-letters it
   to `<topic>.dlq`; a payload that can never be applied is dead-lettered at once
   (`internal/adapters/inbound/kafka/kafka.go`, `deadletter.go`). Effects are

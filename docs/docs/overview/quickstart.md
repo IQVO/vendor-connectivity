@@ -72,7 +72,7 @@ failure modes is in [Troubleshooting](/docs/operations/troubleshooting).
 
 Start a throwaway database and point the service at your Kafka (the service never creates topics through
 an admin API; the broker auto-creates the two it produces on the relay's first write, and the topics it
-consumes exist once their producers have published, see the [Runbook](/docs/operations/runbook)):
+consumes exist once their producers have published and its consumers wait for them, see the [Runbook](/docs/operations/runbook)):
 
 ```bash
 docker run -d --rm --name vc-pg -e POSTGRES_PASSWORD=pw -e POSTGRES_DB=vc \
