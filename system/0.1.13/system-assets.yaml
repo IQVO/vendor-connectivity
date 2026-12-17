@@ -1,0 +1,51 @@
+# vendor-connectivity 0.1.13 (v0.1.13, 88970b7) - System Assets & Interaction Standard v0.4
+apiVersion: warehouse/system-assets/v1
+application: application.yaml
+release:
+  version: 0.1.13
+  tag: v0.1.13
+  commit: 88970b7617b559d16747361ef86642148fb892dd
+  chart: oci://ghcr.io/iqvo/vendor-connectivity:0.1.13
+  images:
+  - ghcr.io/iqvo/warehouse-infra/vendor-connectivity:88970b7-arm64
+  drift:
+  - MCP initialize serverInfo vendor-connectivity-mcp@'1.0.0' != release 0.1.13 (MC-5)
+  - served A2A Agent Card version '1.0.0' != release 0.1.13 (SERVICE_VERSION is rendered from the image
+    tag)
+  - cluster runs chart 'vendor-connectivity-0.1.0', not the released chart vendor-connectivity-0.1.13
+assets:
+- id: vendor-connectivity/openapi
+  kind: openapi
+  path: openapi/openapi.yaml
+  spec:
+    name: openapi
+    version: 3.0.3
+  version: 1.0.0
+  exposure: kong
+- id: vendor-connectivity/asyncapi
+  kind: asyncapi
+  path: asyncapi/asyncapi.yaml
+  spec:
+    name: asyncapi
+    version: 3.0.0
+  version: 1.0.0
+  exposure: kafka
+- id: vendor-connectivity/mcp
+  kind: mcp
+  documents:
+    serverCard: mcp/server-card.json
+    primitives: mcp/primitives.json
+  spec:
+    name: mcp
+    version: '2026-07-28'
+    serverCard: sep-2127
+  version: 0.1.13
+  exposure: agent-router
+- id: vendor-connectivity/a2a
+  kind: a2a
+  path: a2a/agent-card.json
+  spec:
+    name: a2a
+    version: 1.0.0
+  version: 0.1.13
+  exposure: agent-router

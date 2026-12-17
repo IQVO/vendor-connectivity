@@ -112,3 +112,15 @@ func TestRouterDoesNotLogProbes(t *testing.T) {
 		t.Errorf("probes were logged: %s", buf.String())
 	}
 }
+
+func TestRouterDoesNotTraceProbes(t *testing.T) {
+	recorder := recordSpans(t)
+	a := newAPI(t)
+	a.logged()
+
+	a.do("GET", "/healthz", "")
+
+	if spans := recorder.Ended(); len(spans) != 0 {
+		t.Errorf("/healthz produced %d spans, want none: probes must stay out of traces", len(spans))
+	}
+}

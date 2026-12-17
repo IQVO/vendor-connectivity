@@ -31,7 +31,7 @@ Source: `cmd/api/main.go` (`loadRuntime`, `parseSettings`, `run`), `cmd/api/tele
 | `HTTP_ADDR` | `:8080` | no | Listen address of the Vendor REST API (also serves `/healthz` and `/readyz`). |
 | `DATABASE_URL` | none | **yes** | Postgres DSN (the pooled one). Missing = boot error `DATABASE_URL is required: this context runs on real Postgres, there is no in-memory mode`. Embedded migrations run at boot; repositories, outbox and the `Idempotency-Key` store live here. |
 | `MIGRATIONS_DATABASE_URL` | value of `DATABASE_URL` | no | Direct (non-pooled) DSN used only for the boot migrations, because golang-migrate holds a session advisory lock that does not survive transaction pooling. Empty = `DATABASE_URL`. |
-| `KAFKA_BROKERS` | none | **yes** | Comma-separated broker list (entries trimmed, blanks dropped). Missing = boot error `KAFKA_BROKERS is required: this context runs on real Kafka`. Used by the five consumers, the outbox relay and the `/readyz` metadata check. In the fleet's kind cluster the single broker is `localhost:9092` from the host. |
+| `KAFKA_BROKERS` | none | **yes** | Comma-separated broker list (entries trimmed, blanks dropped). Missing = boot error `KAFKA_BROKERS is required: this context runs on real Kafka`. Used by the five consumers, the outbox relay and the `/readyz` metadata check. In the fleet's k3s cluster the single broker is `localhost:9092` from the host. |
 | `EVENT_PUBLISHER` | `kafka` | no | Only `kafka` (or empty) is accepted. `log` is a boot error (`EVENT_PUBLISHER=log is not supported`); any other value is a boot error. The variable stays because deployment manifests set it. |
 | `NODE_CONSUMER_GROUP` | none | **yes** | Stable Kafka consumer group id of the node-topology consumer. Missing = boot error `NODE_CONSUMER_GROUP is required: the consumer always runs on real Kafka`. |
 | `LISTING_CONSUMER_GROUP` | none | **yes** | Group id of the offer-availability listing consumer. |
@@ -117,8 +117,8 @@ topic (reachability only). The verdict is cached for 3 s and a round of checks i
 bounded by 2 s. A failed dependency is `503` `application/problem+json`
 (`dependency-unavailable`). `/healthz` is liveness only. Topics are not part of
 readiness: the relay writer sets `AllowAutoTopicCreation`, so the broker creates a
-topic on first write, and a consumed topic that does not exist yet only shows as
-consumer retry logs. Source: `internal/adapters/inbound/http/readiness.go`, `cmd/api/main.go`
+topic on first write, and a consumer waits for a consumed topic that does not exist yet
+([ADR 0018](/docs/adr/0018-consumers-wait-for-their-topics-before-joining)) instead of failing. Source: `internal/adapters/inbound/http/readiness.go`, `cmd/api/main.go`
 (`newReadiness`).
 
 ## Compiled-in settings (not configurable)

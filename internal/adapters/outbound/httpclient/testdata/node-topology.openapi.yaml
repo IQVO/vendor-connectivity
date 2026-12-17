@@ -323,7 +323,7 @@ paths:
       tags: [Lanes]
       operationId: openLane
       summary: Open a lane between two nodes (OpenLane)
-      description: Both ends must be ACTIVE and the type pair allowed. Publishes LaneOpened.
+      description: Both ends must be ACTIVE and the type pair allowed; a FULFILLMENT_CENTER to FULFILLMENT_CENTER lane is allowed only from a RESERVE origin to a non-RESERVE destination (ADR 0022). Publishes LaneOpened.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -845,8 +845,11 @@ components:
       enum: [FULFILLMENT_CENTER, INBOUND_CROSS_DOCK, RETURNS_CENTER, SORTATION_CENTER, DELIVERY_STATION, AIR_HUB, PICKUP_POINT]
     NodeSubtype:
       type: string
-      description: Only for FULFILLMENT_CENTER.
-      enum: [SORTABLE, NON_SORTABLE, XL, SOFT_LINES, SUB_SAME_DAY, FRESH, MICRO]
+      description: >-
+        Only for FULFILLMENT_CENTER. RESERVE (ADR 0022) is a bulk-storage
+        centre fixed at registration; it may be the origin of a lane to a
+        non-RESERVE fulfilment centre and nothing else.
+      enum: [SORTABLE, NON_SORTABLE, XL, SOFT_LINES, SUB_SAME_DAY, FRESH, MICRO, RESERVE]
     NodeOperator:
       type: string
       description: PARTNER is allowed only on a PICKUP_POINT (ADR 0017).
@@ -1078,6 +1081,16 @@ components:
           description: Declared only by SORTATION_CENTER and AIR_HUB nodes.
         inbound:
           $ref: '#/components/schemas/InboundLimits'
+        fastAssortmentVolumeDm3:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+          description: >-
+            The cubic decimetres of curated fast-tier assortment a
+            FULFILLMENT_CENTER holds forward (ADR 0021). Declared only by a
+            FULFILLMENT_CENTER (validation-failed otherwise). Absent means
+            none declared.
+          example: 4200
         declaredBy:
           type: string
           enum: [VENDOR, NETWORK_OPS]

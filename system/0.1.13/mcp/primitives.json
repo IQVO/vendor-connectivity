@@ -1,0 +1,1372 @@
+{
+  "apiVersion": "warehouse/mcp-primitives/v1",
+  "server": "com.retailnetwork.partner/vendor-connectivity",
+  "tools": [
+    {
+      "_meta": {
+        "com.warehouse/authority": "L1"
+      },
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Read one inbound shipment by shipmentId: the pallets with the cartons stacked on them, the top-level cartons, and every item line in eaches (gtin, sku, qtyEaches, lot, expiry). A shipment that has not shipped yet, or is bound for another vendor's node, is as absent as an unknown one. Read-only; fails with not-found for an unknown or not-yet-shipped shipment and validation-failed for a malformed id.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "vendorId": {
+            "type": "string",
+            "description": "the vendor whose node the shipment is bound for, e.g. vend-south-1"
+          },
+          "shipmentId": {
+            "type": "string",
+            "description": "the inbound shipment id, e.g. shp-4b7e"
+          }
+        },
+        "required": [
+          "vendorId",
+          "shipmentId"
+        ],
+        "additionalProperties": false
+      },
+      "name": "get_inbound_shipment",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "shipmentId": {
+            "type": "string"
+          },
+          "sellerId": {
+            "type": "string"
+          },
+          "nodeId": {
+            "type": "string"
+          },
+          "shippedAt": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "pallets": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "sscc": {
+                  "type": "string"
+                },
+                "cartons": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "sscc": {
+                        "type": "string"
+                      },
+                      "parentSscc": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "contents": {
+                        "type": [
+                          "null",
+                          "array"
+                        ],
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "gtin": {
+                              "type": "string"
+                            },
+                            "sku": {
+                              "type": "string"
+                            },
+                            "qtyEaches": {
+                              "type": "integer"
+                            },
+                            "lot": {
+                              "type": "string"
+                            },
+                            "expiry": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "gtin",
+                            "qtyEaches"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "grossWeightG": {
+                        "type": "integer"
+                      },
+                      "dimsMm": {
+                        "type": [
+                          "null",
+                          "object"
+                        ],
+                        "properties": {
+                          "l": {
+                            "type": "integer"
+                          },
+                          "w": {
+                            "type": "integer"
+                          },
+                          "h": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "l",
+                          "w",
+                          "h"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "sscc",
+                      "kind",
+                      "contents"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "sscc",
+                "cartons"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "cartons": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "sscc": {
+                  "type": "string"
+                },
+                "parentSscc": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "contents": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "gtin": {
+                        "type": "string"
+                      },
+                      "sku": {
+                        "type": "string"
+                      },
+                      "qtyEaches": {
+                        "type": "integer"
+                      },
+                      "lot": {
+                        "type": "string"
+                      },
+                      "expiry": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "gtin",
+                      "qtyEaches"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "grossWeightG": {
+                  "type": "integer"
+                },
+                "dimsMm": {
+                  "type": [
+                    "null",
+                    "object"
+                  ],
+                  "properties": {
+                    "l": {
+                      "type": "integer"
+                    },
+                    "w": {
+                      "type": "integer"
+                    },
+                    "h": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "l",
+                    "w",
+                    "h"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "sscc",
+                "kind",
+                "contents"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "shipmentId",
+          "nodeId",
+          "shippedAt",
+          "status",
+          "pallets",
+          "cartons"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "_meta": {
+        "com.warehouse/authority": "L1"
+      },
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Read a vendor node's rolling scorecards, relayed live from the node-performance context: per window (7d, 30d, 90d) the grade, on-time handover rate, late acknowledgement rate, reject rate, expiry rate, promise-kept rate and feed freshness p95, with the observation count. A node without a scorecard yet fails with not-found. Read-only; the node must belong to the vendor (node-not-owned-by-vendor) and a neighbour outage surfaces as upstream-unavailable or upstream-refused.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "vendorId": {
+            "type": "string",
+            "description": "the vendor that operates the node, e.g. vend-south-1"
+          },
+          "nodeId": {
+            "type": "string",
+            "description": "the fulfilment node, e.g. node-76c2"
+          }
+        },
+        "required": [
+          "vendorId",
+          "nodeId"
+        ],
+        "additionalProperties": false
+      },
+      "name": "get_node_scorecard",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "nodeId": {
+            "type": "string"
+          },
+          "windows": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "window": {
+                  "type": "string"
+                },
+                "grade": {
+                  "type": "string"
+                },
+                "onTimeHandoverRate": {
+                  "type": [
+                    "null",
+                    "number"
+                  ]
+                },
+                "lateAckRate": {
+                  "type": [
+                    "null",
+                    "number"
+                  ]
+                },
+                "rejectRate": {
+                  "type": [
+                    "null",
+                    "number"
+                  ]
+                },
+                "expiryRate": {
+                  "type": [
+                    "null",
+                    "number"
+                  ]
+                },
+                "promiseKeptRate": {
+                  "type": [
+                    "null",
+                    "number"
+                  ]
+                },
+                "feedFreshnessP95Minutes": {
+                  "type": [
+                    "null",
+                    "number"
+                  ]
+                },
+                "observations": {
+                  "type": "integer"
+                },
+                "computedAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "window",
+                "grade",
+                "observations",
+                "computedAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "nodeId",
+          "windows"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "_meta": {
+        "com.warehouse/authority": "L1"
+      },
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Read one purchase order by poNumber as the vendor sees it: state and windows (issuedAt, requiredShipBy, ackBy), the lines, the acknowledgement once its transaction succeeded, the shipping labels and tracking numbers, and shippedAt once confirmed. Read-only; an order of another vendor fails with node-not-owned-by-vendor, an unknown one with not-found and a malformed vendorId with validation-failed.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "vendorId": {
+            "type": "string",
+            "description": "the vendor the order was released to, e.g. vend-south-1"
+          },
+          "poNumber": {
+            "type": "string",
+            "description": "the purchase order number, e.g. PO-9a1b-0001"
+          }
+        },
+        "required": [
+          "vendorId",
+          "poNumber"
+        ],
+        "additionalProperties": false
+      },
+      "name": "get_purchase_order",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "poNumber": {
+            "type": "string"
+          },
+          "vendorId": {
+            "type": "string"
+          },
+          "nodeId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "issuedAt": {
+            "type": "string"
+          },
+          "requiredShipBy": {
+            "type": "string"
+          },
+          "ackBy": {
+            "type": "string"
+          },
+          "lines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "lineNo": {
+                  "type": "integer"
+                },
+                "listingId": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "integer"
+                },
+                "ownerRef": {
+                  "type": "string"
+                },
+                "packaging": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "level": {
+                        "type": "string"
+                      },
+                      "gtin": {
+                        "type": "string"
+                      },
+                      "childGtin": {
+                        "type": "string"
+                      },
+                      "unitsPerPack": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "level",
+                      "gtin",
+                      "unitsPerPack"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "lineNo",
+                "listingId",
+                "quantity",
+                "packaging"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "acknowledgement": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "properties": {
+              "decision": {
+                "type": "string"
+              },
+              "reasonCode": {
+                "type": "string"
+              },
+              "transactionId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "decision",
+              "transactionId"
+            ],
+            "additionalProperties": false
+          },
+          "labels": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "packageNo": {
+                  "type": "integer"
+                },
+                "labelRef": {
+                  "type": "string"
+                },
+                "trackingNumber": {
+                  "type": "string"
+                },
+                "carrier": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "labelRef",
+                "trackingNumber",
+                "carrier"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "trackingNumbers": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "shippedAt": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "poNumber",
+          "vendorId",
+          "nodeId",
+          "state",
+          "issuedAt",
+          "requiredShipBy",
+          "ackBy",
+          "lines",
+          "labels",
+          "trackingNumbers"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "_meta": {
+        "com.warehouse/authority": "L1"
+      },
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Follow one asynchronous write of a vendor by the transactionId its 202 answer returned: kind (ACKNOWLEDGEMENT, INVENTORY, NODE_REGISTRATION, NODE_PROFILE, SHIPMENT_CONFIRMATION, INBOUND_RECEIPT or RETURN_OUTCOME), status (PROCESSING, SUCCESS or FAILURE), receivedAt and processedAt, the node and poNumber it concerns and, when it failed, every error (code, message, path). Read-only; a transaction of another vendor is not-found, an unknown one not-found, a malformed vendorId validation-failed.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "vendorId": {
+            "type": "string",
+            "description": "the vendor that submitted the write, e.g. vend-south-1"
+          },
+          "transactionId": {
+            "type": "string",
+            "description": "the transactionId a 202 answer returned, e.g. tx-3f0c9d"
+          }
+        },
+        "required": [
+          "vendorId",
+          "transactionId"
+        ],
+        "additionalProperties": false
+      },
+      "name": "get_transaction",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "transactionId": {
+            "type": "string"
+          },
+          "vendorId": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "receivedAt": {
+            "type": "string"
+          },
+          "processedAt": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "errors": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "nodeId": {
+            "type": "string"
+          },
+          "poNumber": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "transactionId",
+          "vendorId",
+          "kind",
+          "status",
+          "receivedAt",
+          "errors"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "_meta": {
+        "com.warehouse/authority": "L1"
+      },
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Read a vendor account: name, acknowledgement window in minutes (how long after issuedAt an acknowledgement is accepted) and state (ACTIVE or SUSPENDED). Reads stay allowed while the vendor is suspended; only writes are refused. Read-only; an unknown vendor fails with not-found and a malformed one with validation-failed.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "vendorId": {
+            "type": "string",
+            "description": "the vendor account every read is scoped to, e.g. vend-south-1; a vendor of another account is never visible"
+          }
+        },
+        "required": [
+          "vendorId"
+        ],
+        "additionalProperties": false
+      },
+      "name": "get_vendor",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "vendorId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ackWindowMinutes": {
+            "type": "integer"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "vendorId",
+          "name",
+          "ackWindowMinutes",
+          "state"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "_meta": {
+        "com.warehouse/authority": "L1"
+      },
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Read one fulfilment node of a vendor: type, subtype, status, region, timezone, handling time minutes and profile revision. A node the network registered under another vendor is as absent as an unknown one. Read-only; fails with node-not-owned-by-vendor for a node of another vendor, not-found for an unknown one and validation-failed for a malformed id.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "vendorId": {
+            "type": "string",
+            "description": "the vendor that operates the node, e.g. vend-south-1"
+          },
+          "nodeId": {
+            "type": "string",
+            "description": "the fulfilment node, e.g. node-76c2"
+          }
+        },
+        "required": [
+          "vendorId",
+          "nodeId"
+        ],
+        "additionalProperties": false
+      },
+      "name": "get_vendor_node",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "nodeId": {
+            "type": "string"
+          },
+          "vendorId": {
+            "type": "string"
+          },
+          "vendorNodeCode": {
+            "type": "string"
+          },
+          "nodeType": {
+            "type": "string"
+          },
+          "subtype": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "regionId": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "handlingTimeMinutes": {
+            "type": "integer"
+          },
+          "profileRevision": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "nodeId",
+          "vendorId",
+          "vendorNodeCode",
+          "nodeType",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "_meta": {
+        "com.warehouse/authority": "L1"
+      },
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "List the fulfilment nodes the network has registered for one vendor, sorted by nodeId: type and subtype, status (PROPOSED, ACTIVE, SUSPENDED or RETIRED), region, timezone, handling time and profile revision. The local copy of node-topology events, as GET /vendor/nodes serves it. Read-only; an unknown vendor fails with not-found and a malformed one with validation-failed.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "vendorId": {
+            "type": "string",
+            "description": "the vendor account every read is scoped to, e.g. vend-south-1; a vendor of another account is never visible"
+          }
+        },
+        "required": [
+          "vendorId"
+        ],
+        "additionalProperties": false
+      },
+      "name": "list_vendor_nodes",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "nodes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "nodeId": {
+                  "type": "string"
+                },
+                "vendorId": {
+                  "type": "string"
+                },
+                "vendorNodeCode": {
+                  "type": "string"
+                },
+                "nodeType": {
+                  "type": "string"
+                },
+                "subtype": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "regionId": {
+                  "type": "string"
+                },
+                "timezone": {
+                  "type": "string"
+                },
+                "handlingTimeMinutes": {
+                  "type": "integer"
+                },
+                "profileRevision": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "nodeId",
+                "vendorId",
+                "vendorNodeCode",
+                "nodeType",
+                "status"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "nodes"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "_meta": {
+        "com.warehouse/authority": "L1"
+      },
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Page through the inbound shipments bound for one vendor's nodes, oldest shipment first: shipmentId, sellerId, nodeId, shippedAt, status (SHIPPED or RECEIVED) and the pallet-and-carton tree (pallet SSCC, carton SSCC and parent, kind, eaches, lot, expiry). Narrow to one node (nodeId) or to shipments shipped after a moment (createdAfter, RFC 3339); pass the returned nextToken to get the next page, absent on the last one. Read-only; an unknown vendor fails with not-found, a malformed one with validation-failed, a node of another vendor with node-not-owned-by-vendor and a bad nextToken with validation-failed.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "vendorId": {
+            "type": "string",
+            "description": "the vendor whose inbound shipments to poll, e.g. vend-south-1"
+          },
+          "nodeId": {
+            "type": "string",
+            "description": "keep only shipments bound for this node; omitted means every node of the vendor"
+          },
+          "createdAfter": {
+            "type": "string",
+            "description": "keep only shipments shipped after this moment, an RFC 3339 date-time such as 2026-10-01T00:00:00Z; omitted means every ship date"
+          },
+          "nextToken": {
+            "type": "string",
+            "description": "the opaque nextToken returned by the previous page; omitted means the first page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "page size, 1..500; omitted or 0 means the service default of 50"
+          }
+        },
+        "required": [
+          "vendorId"
+        ],
+        "additionalProperties": false
+      },
+      "name": "poll_inbound_shipments",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "inboundShipments": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "shipmentId": {
+                  "type": "string"
+                },
+                "sellerId": {
+                  "type": "string"
+                },
+                "nodeId": {
+                  "type": "string"
+                },
+                "shippedAt": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "pallets": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "sscc": {
+                        "type": "string"
+                      },
+                      "cartons": {
+                        "type": [
+                          "null",
+                          "array"
+                        ],
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "sscc": {
+                              "type": "string"
+                            },
+                            "parentSscc": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string"
+                            },
+                            "contents": {
+                              "type": [
+                                "null",
+                                "array"
+                              ],
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "gtin": {
+                                    "type": "string"
+                                  },
+                                  "sku": {
+                                    "type": "string"
+                                  },
+                                  "qtyEaches": {
+                                    "type": "integer"
+                                  },
+                                  "lot": {
+                                    "type": "string"
+                                  },
+                                  "expiry": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "gtin",
+                                  "qtyEaches"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "grossWeightG": {
+                              "type": "integer"
+                            },
+                            "dimsMm": {
+                              "type": [
+                                "null",
+                                "object"
+                              ],
+                              "properties": {
+                                "l": {
+                                  "type": "integer"
+                                },
+                                "w": {
+                                  "type": "integer"
+                                },
+                                "h": {
+                                  "type": "integer"
+                                }
+                              },
+                              "required": [
+                                "l",
+                                "w",
+                                "h"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "sscc",
+                            "kind",
+                            "contents"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "sscc",
+                      "cartons"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "cartons": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "sscc": {
+                        "type": "string"
+                      },
+                      "parentSscc": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "contents": {
+                        "type": [
+                          "null",
+                          "array"
+                        ],
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "gtin": {
+                              "type": "string"
+                            },
+                            "sku": {
+                              "type": "string"
+                            },
+                            "qtyEaches": {
+                              "type": "integer"
+                            },
+                            "lot": {
+                              "type": "string"
+                            },
+                            "expiry": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "gtin",
+                            "qtyEaches"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "grossWeightG": {
+                        "type": "integer"
+                      },
+                      "dimsMm": {
+                        "type": [
+                          "null",
+                          "object"
+                        ],
+                        "properties": {
+                          "l": {
+                            "type": "integer"
+                          },
+                          "w": {
+                            "type": "integer"
+                          },
+                          "h": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "l",
+                          "w",
+                          "h"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "sscc",
+                      "kind",
+                      "contents"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "shipmentId",
+                "nodeId",
+                "shippedAt",
+                "status",
+                "pallets",
+                "cartons"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "nextToken": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "inboundShipments"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "_meta": {
+        "com.warehouse/authority": "L1"
+      },
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Page through the purchase orders released to one vendor, oldest first: poNumber, nodeId, state (ISSUED, ACK_PROCESSING, ACCEPTED, REJECTED, EXPIRED, SHIPMENT_PROCESSING, SHIPPED or CANCELLED), issuedAt, requiredShipBy, ackBy, the lines (lineNo, listingId, quantity) and, once they exist, the acknowledgement, the labels and the tracking numbers. Never a ship-to address, an orderId or a delivery promise. Narrow to one node (nodeId) or to orders issued after a moment (createdAfter, RFC 3339); pass the returned nextToken to get the next page, absent on the last one. Read-only; an unknown vendor fails with not-found, a malformed one with validation-failed, a node of another vendor with node-not-owned-by-vendor and a bad nextToken with validation-failed.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "vendorId": {
+            "type": "string",
+            "description": "the vendor whose orders to poll, e.g. vend-south-1"
+          },
+          "nodeId": {
+            "type": "string",
+            "description": "keep only orders released to this node; omitted means every node of the vendor"
+          },
+          "createdAfter": {
+            "type": "string",
+            "description": "keep only orders issued after this moment, an RFC 3339 date-time such as 2026-10-01T00:00:00Z; omitted means every issue date"
+          },
+          "nextToken": {
+            "type": "string",
+            "description": "the opaque nextToken returned by the previous page; omitted means the first page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "page size, 1..500; omitted or 0 means the service default of 50"
+          }
+        },
+        "required": [
+          "vendorId"
+        ],
+        "additionalProperties": false
+      },
+      "name": "poll_purchase_orders",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "purchaseOrders": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "poNumber": {
+                  "type": "string"
+                },
+                "vendorId": {
+                  "type": "string"
+                },
+                "nodeId": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                },
+                "issuedAt": {
+                  "type": "string"
+                },
+                "requiredShipBy": {
+                  "type": "string"
+                },
+                "ackBy": {
+                  "type": "string"
+                },
+                "lines": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "lineNo": {
+                        "type": "integer"
+                      },
+                      "listingId": {
+                        "type": "string"
+                      },
+                      "quantity": {
+                        "type": "integer"
+                      },
+                      "ownerRef": {
+                        "type": "string"
+                      },
+                      "packaging": {
+                        "type": [
+                          "null",
+                          "array"
+                        ],
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "level": {
+                              "type": "string"
+                            },
+                            "gtin": {
+                              "type": "string"
+                            },
+                            "childGtin": {
+                              "type": "string"
+                            },
+                            "unitsPerPack": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "level",
+                            "gtin",
+                            "unitsPerPack"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "lineNo",
+                      "listingId",
+                      "quantity",
+                      "packaging"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "acknowledgement": {
+                  "type": [
+                    "null",
+                    "object"
+                  ],
+                  "properties": {
+                    "decision": {
+                      "type": "string"
+                    },
+                    "reasonCode": {
+                      "type": "string"
+                    },
+                    "transactionId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "decision",
+                    "transactionId"
+                  ],
+                  "additionalProperties": false
+                },
+                "labels": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "packageNo": {
+                        "type": "integer"
+                      },
+                      "labelRef": {
+                        "type": "string"
+                      },
+                      "trackingNumber": {
+                        "type": "string"
+                      },
+                      "carrier": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "labelRef",
+                      "trackingNumber",
+                      "carrier"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "trackingNumbers": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "shippedAt": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                }
+              },
+              "required": [
+                "poNumber",
+                "vendorId",
+                "nodeId",
+                "state",
+                "issuedAt",
+                "requiredShipBy",
+                "ackBy",
+                "lines",
+                "labels",
+                "trackingNumbers"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "nextToken": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "purchaseOrders"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "resources": [],
+  "resourceTemplates": [
+    {
+      "description": "The fulfilment nodes the retail network has registered for one vendor (nodeId, type, subtype, status, region, timezone, handling time, profile revision): the local read model behind list_vendor_nodes, scoped to the vendorId of the URI. Read-only, like the whole surface (ADR 0006).",
+      "mimeType": "application/json",
+      "name": "vendor node roster",
+      "uriTemplate": "warehouse://vendor-connectivity/vendors/{vendorId}/nodes"
+    }
+  ],
+  "prompts": [
+    {
+      "arguments": [
+        {
+          "name": "vendorId",
+          "description": "the vendor account to triage, e.g. vend-south-1; every tool call in the procedure is scoped to it",
+          "required": true
+        }
+      ],
+      "description": "Standard operating procedure for triaging one vendor's purchase orders: account state, node roster, open orders against their acknowledgement windows, in-flight transactions, and what to escalate to a human.",
+      "name": "triage_vendor_orders"
+    }
+  ]
+}

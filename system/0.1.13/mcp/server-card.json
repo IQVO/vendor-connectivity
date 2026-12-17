@@ -1,0 +1,20 @@
+{
+  "name": "com.retailnetwork.partner/vendor-connectivity",
+  "version": "0.1.13",
+  "title": "Vendor Connectivity MCP",
+  "description": "The network's Open Host Service for vendors that operate fulfillment nodes.",
+  "websiteUrl": "https://iqvo.github.io/vendor-connectivity/",
+  "repository": {
+    "url": "https://github.com/IQVO/vendor-connectivity",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "http://localhost:8010/api/mcp/vendor-connectivity",
+      "protocolVersions": [
+        "2026-07-28"
+      ]
+    }
+  ]
+}

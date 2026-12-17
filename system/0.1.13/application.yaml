@@ -1,0 +1,45 @@
+# vendor-connectivity 0.1.13 (v0.1.13, 88970b7) - System Assets & Interaction Standard v0.4
+apiVersion: warehouse/application/v1
+application:
+  id: vendor-connectivity
+  name: Vendor Connectivity
+  kind: bounded-context
+  version: 0.1.13
+  description: Vendor Connectivity - the Open Host Service of the retail network for vendors that operate
+    fulfillment nodes (VendorAccount, PurchaseOrder, Submission); publishes events on retailnetwork.vendor-connectivity.events
+  repository: https://github.com/IQVO/vendor-connectivity
+  owners:
+  - claudioed
+  lifecycle: production
+subdomain:
+  id: retail-network
+  name: Retail Network
+  summary: 'The retail fulfillment network: a separate organization owning the customer, the catalogue,
+    the delivery promise, order sourcing and the parcel network.'
+boundedContext:
+  id: vendor-connectivity
+  name: Vendor Connectivity
+  classification: Supporting
+  tier: Retail Network, partner tier
+  purpose: 'The network''s Open Host Service for vendors that operate fulfillment nodes. Publishes the
+    Vendor API and its Published Language: vendors register nodes, declare their operational profile,
+    send inventory feeds, poll purchase orders, acknowledge them in full inside the acknowledgement window,
+    request labels and confirm shipment. Every write is an asynchronous transaction a vendor reconciles.'
+  publishes:
+  - retailnetwork.vendor-connectivity.analytics
+  - retailnetwork.vendor-connectivity.events
+tags:
+- vendoraccount
+- purchase-order
+- submission
+- inbound-receipt
+- acknowledgement
+- inventory
+- node
+- shipping-label
+- shipment-confirmation
+- inbound-shipment
+- transaction
+- vendor
+assets: system-assets.yaml
+interactions: interactions.yaml

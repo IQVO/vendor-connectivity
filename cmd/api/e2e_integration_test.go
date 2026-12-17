@@ -676,7 +676,7 @@ func phaseLabelsAndShipment(t *testing.T, s *service, w *world, po poView) {
 }
 
 // Phase 3: the other writes relay to their neighbours; a second release is
-// cancelled by order-sourcing (analytics stream only).
+// cancelled by order-sourcing (events and analytics streams, ADR 0017).
 func phaseNeighboursAndCancel(t *testing.T, s *service, w *world) {
 	t.Helper()
 	var reg struct {
@@ -715,6 +715,7 @@ func phaseNeighboursAndCancel(t *testing.T, s *service, w *world) {
 	waitFor(t, 60*time.Second, "the second order to be cancelled", func() bool {
 		return w.db.count(`SELECT count(*) FROM purchase_orders WHERE assignment_id = 'asg-2' AND state = 'CANCELLED'`) == 1
 	})
+	w.expect("PurchaseOrderCancelled", second.PONumber) // the integration copy (ADR 0017)
 	w.analyze = append(w.analyze, expectedEvent{"PurchaseOrderCancelled", second.PONumber})
 }
 
