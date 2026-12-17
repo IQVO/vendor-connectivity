@@ -41,8 +41,9 @@ node, and waits for the answer.
 - `PurchaseOrderCancelled` is now also published on `retailnetwork.vendor-connectivity.events`, and it still goes
   to the analytics topic. These are two CloudEvents, each with its own `id` and dataschema. The payload gains
   `releaseNo` (an additive v1 change).
-- `PurchaseOrderCancelled` and `PurchaseOrderCancelRefused` carry `x-no-consumer-reason` until order-sourcing
-  consumes them. order-sourcing keeps the flag off until then.
+- `PurchaseOrderCancelled` and `PurchaseOrderCancelRefused` carried `x-no-consumer-reason` until order-sourcing
+  consumed them. order-sourcing now consumes both (its AsyncAPI on develop, order-sourcing ADR 0023), so the
+  reason is gone from both messages.
 - Migration 0007 adds the nullable `purchase_orders.cancel_refused_at`, `cancel_requested_at` and
   `cancel_request_reason` columns.
 - CancelOnSourcingCancel (`FulfillmentCancelled`) and CancelOnReleaseWithdrawn (`FulfillmentReleaseWithdrawn`)

@@ -117,8 +117,8 @@ topic (reachability only). The verdict is cached for 3 s and a round of checks i
 bounded by 2 s. A failed dependency is `503` `application/problem+json`
 (`dependency-unavailable`). `/healthz` is liveness only. Topics are not part of
 readiness: the relay writer sets `AllowAutoTopicCreation`, so the broker creates a
-topic on first write, and a consumed topic that does not exist yet only shows as
-consumer retry logs. Source: `internal/adapters/inbound/http/readiness.go`, `cmd/api/main.go`
+topic on first write, and a consumer waits for a consumed topic that does not exist yet
+([ADR 0018](/docs/adr/0018-consumers-wait-for-their-topics-before-joining)) instead of failing. Source: `internal/adapters/inbound/http/readiness.go`, `cmd/api/main.go`
 (`newReadiness`).
 
 ## Compiled-in settings (not configurable)
