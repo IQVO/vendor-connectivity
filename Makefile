@@ -21,11 +21,11 @@ COVERAGE_OUT       := coverage.out
 COVERAGE_PKGS      := ./internal/domain/...,./internal/application/...
 COVERAGE_THRESHOLD := 90
 
-# The fast mutation subset — kept in sync with the `mutation-fast` CI job.
-# Thresholds/workers/timeout live in .gremlins.yaml so both use identical
-# settings. Pick your richest, most behaviourally-dense aggregate here —
-# not necessarily the biggest package, the one with the most branching
-# domain logic (see HARNESS.md's mutation-testing section).
+# The per-package mutation run — the `mutation-fast` CI job runs `make mutation`,
+# so this list is the single source of truth. It is every package under
+# internal/domain: each class-A aggregate of PBT.md "Model-based coverage" and the
+# class B/C packages (a new package is gated automatically). Thresholds/workers/
+# timeout live in .gremlins.yaml so CI and local runs use identical settings.
 MUTATION_FAST_PKGS := $(wildcard ./internal/domain/*/)
 # The exhaustive scheduled run — kept in sync with the `mutation` CI job.
 MUTATION_FULL_PKG  := ./internal/domain
