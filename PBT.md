@@ -55,3 +55,5 @@ Mutation check: 35 mutants (boundary flips, dropped guards, swapped orderings, l
 
 1. `FulfillmentReleasedToNode` for a node the VendorNodeView has not seen yet returns the retryable `ports.ErrNodeNotKnown` from the consumer by design (A4: the run loop retries with backoff, then dead-letters). The kafka fuzz oracle allows exactly that error for that one event type; every other outcome must be nil or `errPoison`.
 2. `wire.py` placed the `prop`/`fuzz-smoke` Make targets between the `check` target and its comment; moved the comment back (cosmetic).
+
+- cloudevents.Decode tolerates member order and numbers beyond float64 inside `data` (harness-template decision 0003): the SDK failed the envelope, dropped the members after `data` or cut `data` short, so a valid event was rejected as not-a-CloudEvent. `cloudevents_order_test.go` pins it.
