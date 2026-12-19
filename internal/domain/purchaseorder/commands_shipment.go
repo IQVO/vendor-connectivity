@@ -16,7 +16,9 @@ type ShipInput struct {
 
 // SubmitShipmentConfirmation records the vendor's confirmation and moves
 // ACCEPTED to SHIPMENT_PROCESSING. The tracking numbers must be exactly the
-// order's labelled ones (A20), else ErrConfirmWithoutLabel.
+// order's labelled ones (A20), else ErrConfirmWithoutLabel; an order with no
+// label at all cannot be confirmed (an empty list would otherwise match it and
+// leave a SHIPMENT_PROCESSING order that Restore rejects).
 func (p *PurchaseOrder) SubmitShipmentConfirmation(in ShipInput) ([]shared.Event, error) {
 	switch p.state {
 	case Accepted:
@@ -28,7 +30,7 @@ func (p *PurchaseOrder) SubmitShipmentConfirmation(in ShipInput) ([]shared.Event
 	if !shared.ValidID(in.TransactionID) || in.ShippedAt.IsZero() {
 		return nil, shared.Invalid("transactionId and shippedAt are required")
 	}
-	if !sameTracking(in.TrackingNumbers, p.labels) {
+	if len(p.labels) == 0 || !sameTracking(in.TrackingNumbers, p.labels) {
 		return nil, ErrConfirmWithoutLabel
 	}
 	p.state = ShipmentProcessing
