@@ -172,6 +172,17 @@ thresholds 99 (gremlins fails at or below the threshold). `make mutation` runs e
 package matched by `./internal/domain/*/`; `make mutation-full` runs `./internal/domain`
 whole.
 
+## Model-based tests
+
+`PBT.md` (section "Model-based coverage") classifies every domain package and lists its property tests, following
+the fleet rule `.claude/rules/fleet/property-and-fuzz-testing.md`. The model-based rapid tests
+(`TestPurchaseOrderModelProp`, `TestSubmissionModelProp`, `TestVendorAccountModelProp`, `TestReturnAdviceModelProp`,
+`TestServiceOrderLifecycleModelProp`) each run random command sequences against an independent model and check every
+return, error, event and invariant, with a `...Coverage` twin that fails when an action never ran. `make prop` runs
+every property test at 1000 checks per property (only the packages that import rapid). These tests are what
+`make mutation` and the `mutation-fast` job (one gremlins run per `./internal/domain/*/` package,
+`MUTATION_FAST_PKGS`) measure; `MUTATION.md` records the per-package numbers.
+
 ## CI jobs (`.github/workflows/ci.yml`)
 
 | Job | What it runs | When |
