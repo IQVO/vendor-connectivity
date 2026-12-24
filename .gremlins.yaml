@@ -27,9 +27,9 @@ unleash:
     # differs. See HARNESS.md's mutation-testing section for the
     # tagless-switch-under-reports pitfall before assuming a low number
     # means missing tests.
-    # Measured 2026-11-15, `gremlins unleash` per package (the CI mutation-fast loop), every package reports efficacy
-    # 100.00% and mutator coverage 100.00%: inbound 99/99 killed, network 17/17, purchaseorder 110/110, shared 187/187,
-    # submission 37/37, vendor 22/22. Set strictly below.
+    # Measured 2026-12-19, `gremlins unleash` per package (`make mutation`, which the CI mutation-fast job runs), every
+    # package reports efficacy 100.00% and mutator coverage 100.00%: inbound 99/99 killed, network 17/17, purchaseorder
+    # 122/122, returns 37/37, shared 187/187, submission 47/47, vendor 22/22 (MUTATION.md). Set strictly below.
     # Plain numbers on purpose: gremlins v0.6.0 reads these with a float type assertion, a quoted string
     # ("99") is read as 0 and the gate never fails.
     efficacy: 99
