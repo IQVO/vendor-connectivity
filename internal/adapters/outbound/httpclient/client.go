@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/claudioed/vendor-connectivity/internal/adapters/decodeerr"
 	"github.com/claudioed/vendor-connectivity/internal/application/gateway"
 	"github.com/claudioed/vendor-connectivity/internal/application/ports"
 )
@@ -40,7 +41,7 @@ func newBase(baseURL string, c *http.Client, refusals refusalTable) base {
 	if c == nil {
 		c = &http.Client{Timeout: DefaultTimeout}
 	}
-	return base{url: strings.TrimRight(baseURL, "/"), http: c, refusals: refusals}
+	return base{url: strings.TrimRight(baseURL, "/"), http: traced(c), refusals: refusals}
 }
 
 // problem is the neighbour's RFC 9457 body.
@@ -53,6 +54,7 @@ type problem struct {
 // do sends one request. in is JSON-encoded when non-nil; a 2xx answer is
 // decoded into out when out is non-nil.
 func (b base) do(ctx context.Context, method, path, idempotencyKey string, in, out any) error {
+	route, _, _ := strings.Cut(path, "?") // errors and logs never carry a query string
 	var body io.Reader = http.NoBody
 	if in != nil {
 		raw, err := json.Marshal(in)
@@ -74,16 +76,17 @@ func (b base) do(ctx context.Context, method, path, idempotencyKey string, in, o
 	}
 	resp, err := b.http.Do(req)
 	if err != nil {
-		return fmt.Errorf("%w: %s %s: %w", ports.ErrUpstreamUnavailable, method, path, err)
+		dropQuery(err)
+		return fmt.Errorf("%w: %s %s: %w", ports.ErrUpstreamUnavailable, method, route, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
 	if err != nil {
-		return fmt.Errorf("%w: read %s %s: %w", ports.ErrUpstreamUnavailable, method, path, err)
+		return fmt.Errorf("%w: read %s %s: %w", ports.ErrUpstreamUnavailable, method, route, err)
 	}
 	switch {
 	case resp.StatusCode >= http.StatusInternalServerError:
-		return fmt.Errorf("%w: %s %s answered %d", ports.ErrUpstreamUnavailable, method, path, resp.StatusCode)
+		return fmt.Errorf("%w: %s %s answered %d", ports.ErrUpstreamUnavailable, method, route, resp.StatusCode)
 	case resp.StatusCode >= http.StatusBadRequest:
 		return b.refusal(resp.StatusCode, raw)
 	}
@@ -91,7 +94,7 @@ func (b base) do(ctx context.Context, method, path, idempotencyKey string, in, o
 		return nil
 	}
 	if err := json.Unmarshal(raw, out); err != nil {
-		return fmt.Errorf("%w: %s %s answered %d with a body that is not the contract: %w", ports.ErrUpstreamUnavailable, method, path, resp.StatusCode, err)
+		return fmt.Errorf("%w: %s %s answered %d with a body that is not the contract: %s", ports.ErrUpstreamUnavailable, method, route, resp.StatusCode, decodeerr.Describe(err))
 	}
 	return nil
 }

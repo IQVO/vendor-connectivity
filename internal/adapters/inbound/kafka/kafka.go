@@ -245,6 +245,7 @@ func (l *consumeLoop) handleWithDeadLetter(ctx context.Context, p RetryPolicy, s
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
+		ctx := withSpanOf(ctx, err)
 		if errors.Is(err, errPoison) {
 			l.logger.ErrorContext(ctx, l.name+" message can never be applied; dead-lettering it without retry",
 				"error", sanitizeErr(err), "partition", msg.Partition, "offset", msg.Offset)

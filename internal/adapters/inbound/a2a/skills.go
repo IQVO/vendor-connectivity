@@ -54,21 +54,40 @@ type scorecardArgs struct {
 // Message. It is the whole executor body: this is a message-only agent, so a
 // skill run is exactly one request mapped to one answer (ADR 0009).
 func answer(ctx context.Context, deps Deps, ec *a2asrv.ExecutorContext) a2a.Event {
+	// Only the problem's adapter-owned title reaches the span: a detail can
+	// quote client text.
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "a2a.skill "+unknownSkill)
+	defer span.End()
+
 	req, prob := parseSkillRequest(ec)
 	if prob != nil {
+		span.SetStatus(codes.Error, prob.Title)
 		return reply(ec, envelope{Problem: prob}, prob.summary())
 	}
 
-	ctx, span := otel.Tracer(tracerName).Start(ctx, "a2a.skill "+req.Skill)
-	defer span.End()
-	span.SetAttributes(attribute.String("a2a.skill", req.Skill))
+	name := spanSkillName(req.Skill)
+	span.SetName("a2a.skill " + name)
+	span.SetAttributes(attribute.String("a2a.skill", name))
 
 	dto, prob := run(ctx, deps, req)
 	if prob != nil {
-		span.SetStatus(codes.Error, prob.Detail)
+		span.SetStatus(codes.Error, prob.Title)
 		return reply(ec, envelope{Skill: req.Skill, Problem: prob}, prob.summary())
 	}
 	return reply(ec, envelope{Skill: req.Skill, Data: &dto}, dto.Summary())
+}
+
+// unknownSkill names the span of a request for no advertised skill.
+const unknownSkill = "unknown"
+
+// spanSkillName keeps the span name bounded: the skill id is client-chosen.
+func spanSkillName(skill string) string {
+	switch skill {
+	case skillGetPurchaseOrder, skillGetNodeScorecard:
+		return skill
+	default:
+		return unknownSkill
+	}
 }
 
 // run dispatches one validated request to its skill.
@@ -192,7 +211,7 @@ func (d Deps) getPurchaseOrder(ctx context.Context, rawArgs json.RawMessage) (sk
 	}
 	po, err := d.Reads.GetPurchaseOrder(ctx, args.VendorID, args.PONumber)
 	if err != nil {
-		return skillDTO{}, problemFromError(err, subjectOrder)
+		return skillDTO{}, problemFromError(ctx, err, subjectOrder)
 	}
 	return skillDTO{PurchaseOrder: &po, summary: summarizeOrder(po)}, nil
 }
@@ -213,7 +232,7 @@ func (d Deps) getNodeScorecard(ctx context.Context, rawArgs json.RawMessage) (sk
 	}
 	sc, err := d.Reads.GetScorecard(ctx, args.VendorID, args.NodeID)
 	if err != nil {
-		return skillDTO{}, problemFromError(err, subjectNode)
+		return skillDTO{}, problemFromError(ctx, err, subjectNode)
 	}
 	return skillDTO{Scorecard: &sc, summary: summarizeScorecard(sc)}, nil
 }

@@ -1,6 +1,7 @@
 package a2a
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -8,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/claudioed/vendor-connectivity/internal/application/errdesc"
 	"github.com/claudioed/vendor-connectivity/internal/application/ports"
 	"github.com/claudioed/vendor-connectivity/internal/application/views"
 	"github.com/claudioed/vendor-connectivity/internal/domain/network"
@@ -108,7 +110,7 @@ const (
 // write-side 409 classes belong to writes this read-only agent does not
 // offer. Details of the infrastructure-facing classes are adapter-owned text,
 // so an upstream URL or a SQL error never reaches an agent client.
-func problemFromError(err error, subject notFoundSubject) *problem {
+func problemFromError(ctx context.Context, err error, subject notFoundSubject) *problem {
 	switch {
 	case errors.Is(err, shared.ErrValidation):
 		return &problem{Type: "validation-failed", Title: "Validation failed", Detail: err.Error(), Status: http.StatusUnprocessableEntity}
@@ -121,7 +123,7 @@ func problemFromError(err error, subject notFoundSubject) *problem {
 	case errors.Is(err, ports.ErrUpstreamRefused):
 		return &problem{Type: "upstream-refused", Title: "A neighbouring context refused the request", Detail: "node-performance refused the request", Status: http.StatusBadGateway}
 	default:
-		slog.Error("a2a skill failed", "error", logReplacer.Replace(err.Error()))
+		slog.ErrorContext(ctx, "a2a skill failed", "error", logReplacer.Replace(errdesc.Safe(err)))
 		return &problem{Type: "internal-error", Title: "Internal server error", Detail: "the skill failed; see server logs", Status: http.StatusInternalServerError}
 	}
 }

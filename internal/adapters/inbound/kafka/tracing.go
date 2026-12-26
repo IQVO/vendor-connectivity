@@ -2,6 +2,7 @@ package kafka
 
 import (
 	"context"
+	"errors"
 
 	kafkago "github.com/segmentio/kafka-go"
 	"go.opentelemetry.io/otel"
@@ -9,6 +10,8 @@ import (
 	"go.opentelemetry.io/otel/propagation"
 	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
 	"go.opentelemetry.io/otel/trace"
+
+	"github.com/claudioed/vendor-connectivity/internal/application/errdesc"
 )
 
 // consumerTracerName is the instrumentation scope of the consumer spans.
@@ -70,8 +73,28 @@ func (c *Consumer) handleTraced(ctx context.Context, msg kafkago.Message) error 
 
 	err := c.HandleMessage(ctx, msg.Value)
 	if err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, err.Error())
+		desc := errdesc.Safe(err)
+		span.RecordError(errors.New(desc))
+		span.SetStatus(codes.Error, desc)
+		return &tracedError{error: err, span: span.SpanContext()}
 	}
-	return err
+	return nil
+}
+
+// tracedError keeps the consumer span of a failed attempt, so the run loop's
+// log lines and the dead-letter publish join its trace after the span ended.
+type tracedError struct {
+	error
+	span trace.SpanContext
+}
+
+func (e *tracedError) Unwrap() error { return e.error }
+
+// withSpanOf returns ctx carrying the consumer span context err came from.
+func withSpanOf(ctx context.Context, err error) context.Context {
+	var te *tracedError
+	if errors.As(err, &te) && te.span.IsValid() {
+		return trace.ContextWithSpanContext(ctx, te.span)
+	}
+	return ctx
 }

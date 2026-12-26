@@ -53,6 +53,7 @@ import (
 	outboundkafka "github.com/claudioed/vendor-connectivity/internal/adapters/outbound/kafka"
 	"github.com/claudioed/vendor-connectivity/internal/adapters/outbound/postgres"
 	"github.com/claudioed/vendor-connectivity/internal/adapters/outbound/telemetry"
+	"github.com/claudioed/vendor-connectivity/internal/application/errdesc"
 	"github.com/claudioed/vendor-connectivity/internal/application/usecases"
 	"github.com/claudioed/vendor-connectivity/internal/bootretry"
 )
@@ -70,7 +71,7 @@ var neighbourURLs = []string{"NODE_TOPOLOGY_URL", "OFFER_AVAILABILITY_URL", "SHI
 
 func main() {
 	if err := run(); err != nil {
-		slog.Error("mcp server exited with error", "error", err)
+		slog.Error("mcp server exited with error", "error", errdesc.Safe(err))
 		os.Exit(1)
 	}
 }
