@@ -52,6 +52,7 @@ import (
 
 	inboundhttp "github.com/claudioed/vendor-connectivity/internal/adapters/inbound/http"
 	"github.com/claudioed/vendor-connectivity/internal/adapters/outbound/telemetry"
+	"github.com/claudioed/vendor-connectivity/internal/application/errdesc"
 )
 
 // shutdownTimeout bounds the HTTP server's graceful drain.
@@ -75,7 +76,7 @@ const (
 
 func main() {
 	if err := run(context.Background()); err != nil {
-		slog.Error("service exited with error", "error", err)
+		slog.Error("service exited with error", "error", errdesc.Safe(err))
 		os.Exit(1)
 	}
 }

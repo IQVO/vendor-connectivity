@@ -30,6 +30,8 @@ tags:
     description: Which delivery station serves a postal prefix (aggregate ServiceArea).
   - name: Regions
     description: Partitions of the network (aggregate Region).
+  - name: Disruptions
+    description: Declared weather, strike, closure and other disruptions, with a scope and a span (aggregate Disruption).
 paths:
   /nodes:
     post:
@@ -686,6 +688,174 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /disruptions:
+    post:
+      tags: [Disruptions]
+      operationId: declareDisruption
+      summary: Declare a disruption (DeclareDisruption)
+      description: >-
+        Declares that part of the network is expected to run late between
+        startsAt and endsAt, and publishes DisruptionDeclared. No node or lane
+        changes status: a hard stop is still a node suspension or a lane
+        closure. The span ends by itself at endsAt, with no event.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeclareDisruptionRequest'
+      responses:
+        '201':
+          description: Disruption declared.
+          headers:
+            Idempotency-Replayed:
+              $ref: '#/components/headers/IdempotencyReplayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Disruption'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          description: "idempotency-key-reused (the Idempotency-Key was already used with a different request)."
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          description: "unknown-scope-node, unknown-scope-lane, unknown-region, or validation-failed."
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    get:
+      tags: [Disruptions]
+      operationId: listDisruptions
+      summary: List disruptions (ListDisruptions)
+      description: Declared and ended disruptions, keyset-paginated, ordered by disruptionId.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: One page of disruptions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisruptionPage'
+        '400':
+          $ref: '#/components/responses/ListBadRequest'
+  /disruptions/{disruptionId}:
+    get:
+      tags: [Disruptions]
+      operationId: getDisruption
+      summary: Get a disruption (GetDisruption)
+      description: Returns one disruption by its id, or the problem type not-found when it does not exist.
+      parameters:
+        - $ref: '#/components/parameters/DisruptionId'
+      responses:
+        '200':
+          description: The disruption.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Disruption'
+        '404':
+          description: "not-found (ErrNotFound)."
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /disruptions/{disruptionId}/revisions:
+    post:
+      tags: [Disruptions]
+      operationId: reviseDisruption
+      summary: Revise a disruption (ReviseDisruption)
+      description: >-
+        Replaces the scope, the span and the expected delay under a revision
+        number higher than the current one, and publishes DisruptionRevised.
+        The kind and the note do not change. An ended disruption cannot be
+        revised.
+      parameters:
+        - $ref: '#/components/parameters/DisruptionId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviseDisruptionRequest'
+      responses:
+        '200':
+          description: Disruption revised.
+          headers:
+            Idempotency-Replayed:
+              $ref: '#/components/headers/IdempotencyReplayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Disruption'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          description: "not-found (ErrNotFound)."
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: "disruption-ended, stale-disruption-revision, or concurrent-update; or idempotency-key-reused."
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          description: "unknown-scope-node, unknown-scope-lane, unknown-region, or validation-failed."
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /disruptions/{disruptionId}/endings:
+    post:
+      tags: [Disruptions]
+      operationId: endDisruption
+      summary: End a disruption (EndDisruption)
+      description: Ends the disruption for good, under the next revision, and publishes DisruptionEnded. Takes no body.
+      parameters:
+        - $ref: '#/components/parameters/DisruptionId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Disruption ended.
+          headers:
+            Idempotency-Replayed:
+              $ref: '#/components/headers/IdempotencyReplayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Disruption'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          description: "not-found (ErrNotFound)."
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: "disruption-ended or concurrent-update; or idempotency-key-reused."
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
 components:
   parameters:
     IdempotencyKey:
@@ -704,7 +874,8 @@ components:
         not-found, illegal-transition, concurrent-update,
         incomplete-operational-profile, serving-station-not-allowed,
         lane-endpoint-not-active, duplicate-lane, not-a-delivery-station,
-        handoff-node-not-usable, unknown-region. A 5xx is never stored. While a
+        handoff-node-not-usable, unknown-region, unknown-scope-node,
+        unknown-scope-lane. A 5xx is never stored. While a
         key holds a stored answer, the same key with another method, path or
         body is 409 idempotency-key-reused. A missing key is 400
         idempotency-key-required, a malformed one 400 idempotency-key-invalid.
@@ -724,6 +895,12 @@ components:
         minimum: 1
         maximum: 500
         default: 100
+    DisruptionId:
+      name: disruptionId
+      in: path
+      required: true
+      schema:
+        type: string
     Cursor:
       name: cursor
       in: query
@@ -826,6 +1003,117 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Lane'
+        nextCursor:
+          type: string
+          description: Opaque cursor of the next page; absent on the last page.
+    DisruptionKind:
+      type: string
+      enum: [WEATHER, STRIKE, CLOSURE, OTHER]
+    DisruptionScope:
+      type: object
+      description: What the disruption touches. At least one and at most 200 ids in total, each known and named once.
+      properties:
+        nodeIds:
+          type: array
+          maxItems: 200
+          items:
+            type: string
+        laneIds:
+          type: array
+          maxItems: 200
+          items:
+            type: string
+        regionIds:
+          type: array
+          maxItems: 200
+          items:
+            type: string
+    DeclareDisruptionRequest:
+      type: object
+      required: [kind, scope, startsAt, endsAt, expectedDelayMinutes]
+      additionalProperties: false
+      properties:
+        kind:
+          $ref: '#/components/schemas/DisruptionKind'
+        scope:
+          $ref: '#/components/schemas/DisruptionScope'
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+          description: Must be after startsAt.
+        expectedDelayMinutes:
+          type: integer
+          minimum: 1
+          maximum: 20160
+        note:
+          type: string
+          maxLength: 500
+          description: Operator text, one line, no personal data. Never published on the event topic.
+    ReviseDisruptionRequest:
+      type: object
+      required: [revision, scope, startsAt, endsAt, expectedDelayMinutes]
+      additionalProperties: false
+      properties:
+        revision:
+          type: integer
+          minimum: 2
+          maximum: 2147483646
+          description: Must be higher than the current revision.
+        scope:
+          $ref: '#/components/schemas/DisruptionScope'
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        expectedDelayMinutes:
+          type: integer
+          minimum: 1
+          maximum: 20160
+    Disruption:
+      type: object
+      required: [disruptionId, kind, scope, startsAt, endsAt, expectedDelayMinutes, state, revision, declaredAt]
+      properties:
+        disruptionId:
+          type: string
+        kind:
+          $ref: '#/components/schemas/DisruptionKind'
+        scope:
+          $ref: '#/components/schemas/DisruptionScope'
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        expectedDelayMinutes:
+          type: integer
+        note:
+          type: string
+        state:
+          type: string
+          enum: [DECLARED, ENDED]
+        revision:
+          type: integer
+        declaredAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: string
+          format: date-time
+          description: Present only when the state is ENDED.
+    DisruptionPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Disruption'
         nextCursor:
           type: string
           description: Opaque cursor of the next page; absent on the last page.

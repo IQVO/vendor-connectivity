@@ -126,7 +126,7 @@ func (s *Service) CancelOnSourcingCancel(ctx context.Context, eventID, eventType
 		}
 		evs, err := p.Cancel(cancelReason(in.Reason), s.d.Clock.Now())
 		if errors.Is(err, purchaseorder.ErrCancelAfterAcknowledgement) || errors.Is(err, shared.ErrIllegalTransition) {
-			s.cfg.Logger.InfoContext(ctx, "purchase order not cancelled", "poNumber", sanitizeLog(string(p.Number())), "state", sanitizeLog(string(p.State())), "reason", sanitizeLog(err.Error()))
+			s.cfg.Logger.InfoContext(ctx, "purchase order not cancelled", "poNumber", sanitizeLog(string(p.Number())), "state", sanitizeLog(string(p.State())), "reason", sanitizeErr(err))
 			return nil
 		}
 		if err != nil {
@@ -179,7 +179,7 @@ func (s *Service) ExpireUnacknowledged(ctx context.Context) (int, error) {
 		case err == nil:
 			expired++
 		case errors.Is(err, ports.ErrConcurrentUpdate), errors.Is(err, shared.ErrIllegalTransition), errors.Is(err, ports.ErrNotFound):
-			s.cfg.Logger.InfoContext(ctx, "purchase order skipped by the expiry sweep", "poNumber", sanitizeLog(string(id)), "reason", sanitizeLog(err.Error()))
+			s.cfg.Logger.InfoContext(ctx, "purchase order skipped by the expiry sweep", "poNumber", sanitizeLog(string(id)), "reason", sanitizeErr(err))
 		default:
 			return expired, err
 		}
