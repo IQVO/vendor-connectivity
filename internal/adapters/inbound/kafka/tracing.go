@@ -10,6 +10,8 @@ import (
 	"go.opentelemetry.io/otel/propagation"
 	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
 	"go.opentelemetry.io/otel/trace"
+
+	"github.com/claudioed/vendor-connectivity/internal/application/errdesc"
 )
 
 // consumerTracerName is the instrumentation scope of the consumer spans.
@@ -71,8 +73,9 @@ func (c *Consumer) handleTraced(ctx context.Context, msg kafkago.Message) error 
 
 	err := c.HandleMessage(ctx, msg.Value)
 	if err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, err.Error())
+		desc := errdesc.Safe(err)
+		span.RecordError(errors.New(desc))
+		span.SetStatus(codes.Error, desc)
 		return &tracedError{error: err, span: span.SpanContext()}
 	}
 	return nil
