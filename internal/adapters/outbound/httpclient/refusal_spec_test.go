@@ -216,7 +216,8 @@ func TestEveryTableEntryIsExplicit(t *testing.T) {
 func TestTheTablesCarryTheMergedADRClasses(t *testing.T) {
 	retryable := map[string][]string{
 		"node-topology": {"not-found", "illegal-transition", "concurrent-update", "incomplete-operational-profile", "serving-station-not-allowed",
-			"lane-endpoint-not-active", "duplicate-lane", "not-a-delivery-station", "handoff-node-not-usable", "unknown-region"},
+			"lane-endpoint-not-active", "duplicate-lane", "not-a-delivery-station", "handoff-node-not-usable", "unknown-region",
+			"unknown-scope-node", "unknown-scope-lane"},
 		"offer-availability": {"listing-not-on-node", "concurrent-update", "pack-level-not-found", "node-not-sellable", "not-found", "illegal-transition",
 			"pack-level-order", "invalid-pack-quantity", "invalid-pack-dimensions", "validation-failed"},
 		"shipping-and-tracking": {"validation-failed", "address-suspect", "pickup-point-unavailable", "destination-prefix-unavailable", "tracking-number-taken", "concurrent-update"},

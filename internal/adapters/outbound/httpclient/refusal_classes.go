@@ -60,6 +60,9 @@ var nodeTopologyRefusals = refusalTable{
 	"not-a-delivery-station":         classRetryable,
 	"handoff-node-not-usable":        classRetryable,
 	"unknown-region":                 classRetryable, // the region is not defined here yet
+	// disruption scope slugs: listed under the key by the shared parameter; not reachable from this caller.
+	"unknown-scope-node": classRetryable,
+	"unknown-scope-lane": classRetryable,
 	// FINAL: a function of the request, or of a fact that never reverts.
 	slugValidationFailed:                      classTerminal,
 	"malformed-request-body":                  classTerminal,
