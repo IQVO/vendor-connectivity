@@ -24,6 +24,8 @@ type redactor interface {
 	Redacted() string
 }
 
+var lineBreaks = strings.NewReplacer("\r", "", "\n", "")
+
 // Safe returns err's text with every value-quoting cause in its chain
 // (Postgres, JSON, time and number parsing, request URL query and userinfo)
 // replaced by a description of its kind. The wrapping context is kept.
@@ -65,7 +67,8 @@ func Safe(err error) string {
 	if errors.As(err, &urlErr) {
 		msg = strings.ReplaceAll(msg, strconv.Quote(urlErr.URL), strconv.Quote(bareURL(urlErr.URL)))
 	}
-	return msg
+	// One log line whatever the cause says (CWE-117).
+	return lineBreaks.Replace(msg)
 }
 
 // JSON describes a decode failure by kind and field or offset, never by value.
