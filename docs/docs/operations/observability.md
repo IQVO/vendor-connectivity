@@ -7,7 +7,8 @@ sidebar_position: 3
 
 # Observability
 
-The fleet pipeline ([ADR 0008](/docs/adr/0008-fleet-observability-standard)) is:
+The fleet pipeline ([ADR 0008](/docs/adr/0008-fleet-observability-standard),
+extended by [ADR 0019](/docs/adr/0019-fleet-observability-standard-v2)) is:
 pod, then OTLP/gRPC to the OpenTelemetry Collector, then Jaeger (traces) and Prometheus
 (metrics); logs are JSON on stdout, collected by Alloy into Loki. All three binaries
 (`cmd/api`, `cmd/mcp`, `cmd/a2a`) bring telemetry up before they build their router
@@ -36,7 +37,9 @@ no `OTEL_*` variables and the binaries fall back to `localhost:4317`.
 | Instrument | Type | Unit | Attributes | Emitted by |
 | --- | --- | --- | --- | --- |
 | `vendor.submissions.processed` | counter (int64) | `{submission}` | `outcome` = `succeeded` or `failed`; `reason` (only when failed) = the `Err` code the vendor reads, such as `ErrUpstreamUnavailable` or `ErrSimulatedFailure` | `cmd/api` (the submission processor). Source: `internal/adapters/outbound/telemetry/submission_metrics.go`. |
-| `http.server.request.duration` (otelchi metric middleware, base config of the service name) | histogram | seconds | `http.route` and the status and method attributes the otelchi metric package sets (the dashboard queries it by `http_route`) | every HTTP binary. Source: `otelchimetric.NewServerRequestDuration` in `internal/adapters/inbound/http/server.go`, `cmd/mcp/router.go`, `cmd/a2a/router.go`. |
+| `http.server.request.duration` (otelchi metric middleware, base config of the service name) | histogram | seconds | `http.route` and the status and method attributes the otelchi metric package sets (the dashboard queries it by `http_route`) | every HTTP binary. Source: `internal/adapters/httpobs/observability.go`. |
+| `http.server.active_requests` (otelchi metric middleware) | up-down counter | `{request}` | as set by the otelchi metric package | every HTTP binary. |
+| pgx pool statistics (`otelpgx.RecordStats`) | gauges and counters | per instrument | pool name | every binary. |
 | Go runtime metrics (goroutines, GC, heap) | gauges and counters from `go.opentelemetry.io/contrib/instrumentation/runtime` | per instrument | none of its own | every binary, started by `telemetry.Setup`. |
 
 `vendor.submissions.processed` is the context's only business instrument. It counts a
@@ -53,6 +56,10 @@ replays. Read those from the database and logs (see the [Runbook](/docs/operatio
 | Span | Kind | Where | Notes |
 | --- | --- | --- | --- |
 | Server span named after the chi route pattern | server | `otelchi.Middleware` on every HTTP binary (REST, MCP, A2A) | Mounted right after `RequestID`, before the request logger, so logs carry the trace. |
+| `HTTP <method>` | client | `otelhttp` on the four neighbour calls | No query string in `url.full`; the trace context is sent on. |
+| SQL statement | client | `otelpgx` on the pool | Child spans only; never parameter values. |
+| `<topic> publish` | producer | outbox relay and dead-letter publish (`internal/adapters/kafka/producerspan`) | One per message. |
+| `mcp.tool <name>`, `a2a.skill <name>` | internal | MCP receiving middleware, A2A executor | Names from a fixed set, else `unknown`; no argument or error text. |
 | `<topic> process` | consumer | `internal/adapters/inbound/kafka/tracing.go` (`handleTraced`) | Attributes `messaging.system=kafka`, `messaging.destination.name`, `messaging.operation.name=process`. Parented to the trace in the W3C `traceparent` header of the message; a message without it starts a new trace. A handler error is recorded on the span and sets status Error. |
 
 Propagation is W3C Trace Context plus Baggage. The outbox row keeps the trace context of
@@ -67,7 +74,7 @@ query:
 
 | Field | Where | Meaning |
 | --- | --- | --- |
-| `method`, `route`, `status`, `duration_ms`, `bytes`, `request_id` | one line per REST request, `internal/adapters/inbound/requestlog/requestlog.go` | `route` is the chi pattern, not the raw path. |
+| `method`, `route`, `status`, `duration_ms`, `bytes`, `request_id` | one line per REST request, `internal/adapters/httpobs/requestlog.go` | `route` is the chi pattern, not the raw path. |
 | `loop`, `interval`, `count` | `loop running`, `loop pass done`, `loop pass failed` | Names are the three loops: submission processor, expiry sweeper, retention sweeper. |
 | `consumer`, `topic`, `type`, `event_id`, `error` | consumer WARN/ERROR lines | `skipping a message that is not a valid CloudEvent`, `dead-lettering an event that can never be applied`, `... handling failed; retrying the same message`. |
 | `outbox_id`, `topic`, `event_type`, `key`, `attempts`, `max_attempts`, `error` | the ERROR line when a row reaches the attempt cap | Re-arm procedure in the [Runbook](/docs/operations/runbook). |

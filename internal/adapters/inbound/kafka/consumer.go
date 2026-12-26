@@ -9,6 +9,7 @@ import (
 	ce "github.com/cloudevents/sdk-go/v2/event"
 	kafkago "github.com/segmentio/kafka-go"
 
+	"github.com/claudioed/vendor-connectivity/internal/adapters/decodeerr"
 	"github.com/claudioed/vendor-connectivity/internal/adapters/kafka/cloudevents"
 )
 
@@ -128,7 +129,7 @@ func (c *Consumer) HandleMessage(ctx context.Context, value []byte) error {
 	logger := defaultLogger(c.Logger)
 	e, err := cloudevents.Decode(value)
 	if err != nil {
-		logger.WarnContext(ctx, "skipping a message that is not a valid CloudEvent", "consumer", c.Name, "topic", c.Topic, "error", sanitizeErr(err))
+		logger.WarnContext(ctx, "skipping a message that is not a valid CloudEvent", "consumer", c.Name, "topic", c.Topic, "error", decodeerr.Describe(err))
 		return nil
 	}
 	handle, ok := c.Handlers[e.Type()]
@@ -152,7 +153,7 @@ func (c *Consumer) HandleMessage(ctx context.Context, value []byte) error {
 func decodeData[T any](e ce.Event) (T, error) {
 	var v T
 	if err := e.DataAs(&v); err != nil {
-		return v, fmt.Errorf("%w: %w", errBadPayload, err)
+		return v, fmt.Errorf("%w: %s", errBadPayload, decodeerr.Describe(err))
 	}
 	return v, nil
 }

@@ -28,7 +28,7 @@ dependencies point inward, the domain imports nothing from the rest of the modul
 | Inbound adapter | `internal/adapters/inbound/kafka` | Five consumers (node, listing, sourcing, inbound, packaging): CloudEvents decode, dispatch on the full `type`, retry with backoff, dead-letter topic, trace spans. Decode only; every effect is a use case. |
 | Inbound adapter | `internal/adapters/inbound/mcp` | The read-only MCP server (nine tools) behind a `Reads` interface. |
 | Inbound adapter | `internal/adapters/inbound/a2a` | The read-only A2A agent (two skills, Agent Card). |
-| Inbound adapter | `internal/adapters/inbound/requestlog` | One structured log line per request. |
+| Adapter (shared) | `internal/adapters/httpobs` | The HTTP observability chain: span, metrics, one log line per request. |
 | Outbound adapter | `internal/adapters/outbound/postgres` | pgxpool repositories, unit of work (`pgtx`), outbox repository, event outbox, embedded migrations (`migrate.go`, `migrations/`). |
 | Outbound adapter | `internal/adapters/outbound/httpclient` | The four neighbour REST clients (5 s timeout). |
 | Outbound adapter | `internal/adapters/outbound/kafka` | `Encoder` (domain events to CloudEvents outbox messages), `RelaySink`, `BrokerCheck` (the Kafka half of `/readyz`), writer settings. |

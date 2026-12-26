@@ -302,10 +302,10 @@ func normaliseItem(it Item) (Item, error) {
 func ParseGTIN(s string) (string, error) {
 	g, err := gs1.ParseGTIN(s)
 	if err != nil {
-		return "", fmt.Errorf("gtin %q: %w", s, err)
+		return "", fmt.Errorf("gtin: %w", err)
 	}
 	if err := gs1.RejectVariableMeasure(g); err != nil {
-		return "", fmt.Errorf("gtin %q: %w", s, err)
+		return "", fmt.Errorf("gtin: %w", err)
 	}
 	return g.String(), nil
 }
