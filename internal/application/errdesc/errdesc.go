@@ -18,6 +18,12 @@ type sqlStater interface {
 	SQLState() string
 }
 
+// redactor is an error that knows its own value-free description.
+type redactor interface {
+	error
+	Redacted() string
+}
+
 // Safe returns err's text with every value-quoting cause in its chain
 // (Postgres, JSON, time and number parsing, request URL query and userinfo)
 // replaced by a description of its kind. The wrapping context is kept.
@@ -31,6 +37,10 @@ func Safe(err error) string {
 		msg = strings.ReplaceAll(msg, cause.Error(), desc)
 	}
 
+	var own redactor
+	if errors.As(err, &own) {
+		replace(own, own.Redacted())
+	}
 	var pgErr sqlStater
 	if errors.As(err, &pgErr) {
 		replace(pgErr, "postgres error (SQLSTATE "+pgErr.SQLState()+")")

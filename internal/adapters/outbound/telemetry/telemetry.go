@@ -26,6 +26,8 @@ import (
 	"go.opentelemetry.io/otel/sdk/resource"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	semconv "go.opentelemetry.io/otel/semconv/v1.45.0"
+
+	"github.com/claudioed/vendor-connectivity/internal/application/errdesc"
 )
 
 const (
@@ -112,7 +114,7 @@ func Setup(ctx context.Context, serviceName, serviceVersion, otlpEndpoint string
 	// local runs; log them at Debug so they are available when hunting a
 	// pipeline problem without spamming a normal info-level log stream.
 	otel.SetErrorHandler(otel.ErrorHandlerFunc(func(err error) {
-		slog.Debug("opentelemetry error", "error", err)
+		slog.Debug("opentelemetry error", "error", errdesc.Safe(err))
 	}))
 
 	// Goroutines, GC pauses, heap — the OTel-native replacement for

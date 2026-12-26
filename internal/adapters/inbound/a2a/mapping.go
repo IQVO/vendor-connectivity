@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/claudioed/vendor-connectivity/internal/application/errdesc"
 	"github.com/claudioed/vendor-connectivity/internal/application/ports"
 	"github.com/claudioed/vendor-connectivity/internal/application/views"
 	"github.com/claudioed/vendor-connectivity/internal/domain/network"
@@ -122,7 +123,7 @@ func problemFromError(ctx context.Context, err error, subject notFoundSubject) *
 	case errors.Is(err, ports.ErrUpstreamRefused):
 		return &problem{Type: "upstream-refused", Title: "A neighbouring context refused the request", Detail: "node-performance refused the request", Status: http.StatusBadGateway}
 	default:
-		slog.ErrorContext(ctx, "a2a skill failed", "error", logReplacer.Replace(err.Error()))
+		slog.ErrorContext(ctx, "a2a skill failed", "error", logReplacer.Replace(errdesc.Safe(err)))
 		return &problem{Type: "internal-error", Title: "Internal server error", Detail: "the skill failed; see server logs", Status: http.StatusInternalServerError}
 	}
 }

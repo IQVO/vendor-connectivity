@@ -58,6 +58,12 @@ func (r *RefusalError) Error() string {
 	return fmt.Sprintf("neighbour refused (%d %s): %s", r.Status, r.Code, r.Message)
 }
 
+// Redacted is the refusal without the neighbour's message, which is taken from
+// its response body and so must not reach telemetry.
+func (r *RefusalError) Redacted() string {
+	return fmt.Sprintf("neighbour refused (%d %s)", r.Status, r.Code)
+}
+
 // ProblemSlug is the slug of a problem type: the type itself, or the last segment
 // of a URI-shaped one ("https://x/problems/not-found" is "not-found").
 func ProblemSlug(problemType string) string {

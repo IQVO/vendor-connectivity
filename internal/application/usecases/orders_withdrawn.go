@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/claudioed/vendor-connectivity/internal/application/errdesc"
 	"github.com/claudioed/vendor-connectivity/internal/application/ports"
 	"github.com/claudioed/vendor-connectivity/internal/application/requests"
 	"github.com/claudioed/vendor-connectivity/internal/domain/purchaseorder"
@@ -28,7 +29,7 @@ func (s *Service) CancelOnReleaseWithdrawn(ctx context.Context, eventID, eventTy
 		}
 		evs, err := p.Cancel(withdrawnReason(in.Reason), s.d.Clock.Now())
 		if errors.Is(err, purchaseorder.ErrCancelAfterAcknowledgement) || errors.Is(err, shared.ErrIllegalTransition) {
-			s.cfg.Logger.InfoContext(ctx, "purchase order not cancelled", "poNumber", sanitizeLog(string(p.Number())), "state", sanitizeLog(string(p.State())), "reason", sanitizeLog(err.Error()))
+			s.cfg.Logger.InfoContext(ctx, "purchase order not cancelled", "poNumber", sanitizeLog(string(p.Number())), "state", sanitizeLog(string(p.State())), "reason", sanitizeLog(errdesc.Safe(err)))
 			return nil
 		}
 		if err != nil {
