@@ -38,13 +38,15 @@ which runs `cmd/api`. Inside that process (`cmd/api/main.go`, `background.go`, `
   `Idempotency-Key` header (24h replay of a 2xx and of a final refusal; a refusal that can pass on a retry and a 5xx are not stored, ADR 0015).
 - Transactional outbox relay draining `outbox_events` to Kafka
   (`internal/adapters/outbound/outbox/relay.go`).
-- Five Kafka consumers: node (`retailnetwork.node-topology.events`), listing
+- Seven Kafka consumers: node (`retailnetwork.node-topology.events`), listing
   (`retailnetwork.offer-availability.events`), sourcing
   (`retailnetwork.order-sourcing.events`) — `internal/adapters/inbound/kafka/consumers.go` —
   plus inbound shipments (`retailnetwork.seller-inbound.events`), catalogue packaging and return advices
   (`retailnetwork.customer-returns.events`)
   (`retailnetwork.offer-availability.events`, second group) —
   `internal/adapters/inbound/kafka/inbound_consumers.go`.
+  Also approved partner applications (`retailnetwork.partner-onboarding.events`,
+  `partner_consumers.go`, ADR 0020).
 - Three loops: submission processor (due async writes), expiry sweeper (orders past
   `ackBy`), 24h retention sweeper (`startBackground` in `cmd/api/background.go`).
 
@@ -59,7 +61,7 @@ the orchestrator restarts it (`watchWorkers`); it never sits "alive" with a dead
   Both from the Secret `vendor-connectivity-db` (chart `database.existingSecret`; the
   migrations key is `optional: true`, the binary falls back to `DATABASE_URL`).
   Embedded migrations run at boot with backoff (`internal/bootretry`).
-- **Kafka** — `KAFKA_BROKERS` (required): relay sink, the five consumers, `/readyz`.
+- **Kafka** — `KAFKA_BROKERS` (required): relay sink, the seven consumers, `/readyz`.
   Topics are auto-created by the first writer; a consumer waits for its topic to exist before
   joining its group ([ADR 0018](/docs/adr/0018-consumers-wait-for-their-topics-before-joining)) (`AllowAutoTopicCreation: true`,
   `internal/adapters/outbound/kafka/writer.go`). Publishes

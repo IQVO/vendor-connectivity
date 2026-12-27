@@ -7,10 +7,11 @@ paths:
 
 # Cross-service integration events (Kafka)
 
-vendor-connectivity PUBLISHES ten events and CONSUMES nine (ADR 0003, ADR 0004, ADR 0013). Published:
+vendor-connectivity PUBLISHES ten events and CONSUMES the types below (ADR 0003, ADR 0004, ADR 0013, ADR 0020). Published:
 `retailnetwork.vendor-connectivity.events`, plus `retailnetwork.vendor-connectivity.analytics`
 for `PurchaseOrderCancelled` ONLY. Consumed: `retailnetwork.node-topology.events`,
-`retailnetwork.offer-availability.events`, `retailnetwork.order-sourcing.events`. Never produce
+`retailnetwork.offer-availability.events`, `retailnetwork.order-sourcing.events`,
+`retailnetwork.partner-onboarding.events` (and the seller-inbound and customer-returns topics). Never produce
 or consume a `warehouse.*` topic.
 
 ## Events: CloudEvents 1.0 is MANDATORY
@@ -72,8 +73,8 @@ content mode. This is a hard rule, not a preference:
 ### Consumed types
 
 Constants and tolerant payload structs: `internal/adapters/inbound/kafka/consumers.go` (node-topology,
-offer-availability, order-sourcing), `inbound_consumers.go` (seller-inbound, packaging) and
-`returns_consumers.go` (customer-returns).
+offer-availability, order-sourcing), `inbound_consumers.go` (seller-inbound, packaging),
+`returns_consumers.go` (customer-returns) and `partner_consumers.go` (partner-onboarding).
 
 | `type` | topic | handler (use case) |
 | --- | --- | --- |
@@ -87,6 +88,7 @@ offer-availability, order-sourcing), `inbound_consumers.go` (seller-inbound, pac
 | `com.retailnetwork.commerce.customer-returns.returnauthorization.ReturnAuthorized` | customer-returns.events | `OnReturnAuthorized` (advice attributed to the destination node's operator vendor, ADR 0014) |
 | `com.retailnetwork.commerce.customer-returns.returnauthorization.ReturnLabelIssued` | customer-returns.events | `OnReturnLabelIssued` |
 | `com.retailnetwork.commerce.customer-returns.returnauthorization.ReturnCancelled` | customer-returns.events | `OnReturnCancelled` |
+| `com.retailnetwork.partner.partner-onboarding.partnerapplication.PartnerApplicationApproved` | partner-onboarding.events | `OnPartnerApproved` (`VENDOR` lane only, ADR 0020) |
 
 ## Transactional outbox
 
@@ -101,7 +103,7 @@ caller of `NewOutboxRelay` must pass `WithMaxAttempts(...)` inline (`TestOutboxR
 
 ## Consumer group ids
 
-`NODE_CONSUMER_GROUP`, `LISTING_CONSUMER_GROUP` and `SOURCING_CONSUMER_GROUP` are mandatory (a boot
+The `*_CONSUMER_GROUP` variables are mandatory (a boot
 error naming the variable) and never a string literal in code
 (`TestKafkaConsumerGroupNeverHardcodedInline`). Each consumer is idempotent on the CloudEvents id
 through the `processed_events` inbox (claimed in the same transaction as the handler's writes); a

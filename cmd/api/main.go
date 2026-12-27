@@ -1,6 +1,6 @@
 // Command api is vendor-connectivity's composition root: it wires env config
 // into adapters, adapters into the application service, and the service into
-// the Vendor API router, the three Kafka consumers (ADR 0003), the outbox relay
+// the Vendor API router, the seven Kafka consumers, the outbox relay
 // and the background loops (submission processing, order expiry, retention),
 // all on real Postgres and real Kafka: there is no in-memory mode, no log sink
 // and no consumer that is off.
@@ -13,7 +13,7 @@
 //	KAFKA_BROKERS                comma-separated brokers (REQUIRED: relay, consumers, /readyz)
 //	EVENT_PUBLISHER              kafka (default kafka); log is a boot error
 //	NODE_CONSUMER_GROUP, LISTING_CONSUMER_GROUP, SOURCING_CONSUMER_GROUP, INBOUND_CONSUMER_GROUP,
-//	PACKAGING_CONSUMER_GROUP, CUSTOMER_RETURNS_CONSUMER_GROUP
+//	PACKAGING_CONSUMER_GROUP, CUSTOMER_RETURNS_CONSUMER_GROUP, APPLICATION_CONSUMER_GROUP
 //	                             stable group ids (ALL REQUIRED, boot error naming the variable)
 //	NODE_TOPOLOGY_URL, OFFER_AVAILABILITY_URL, SHIPPING_AND_TRACKING_URL, NODE_PERFORMANCE_URL
 //	                             base URLs of the four in-organization sync calls (ALL REQUIRED)
