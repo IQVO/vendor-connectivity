@@ -96,6 +96,7 @@ func TestEveryConsumerPicksUpItsTopicCreatedAfterStart(t *testing.T) {
 		kafkaconsumer.NewInboundConsumer(brokers, "late-inbound", nil, quiet),
 		kafkaconsumer.NewPackagingConsumer(brokers, "late-packaging", nil, quiet),
 		kafkaconsumer.NewCustomerReturnsConsumer(brokers, "late-returns", nil, quiet),
+		kafkaconsumer.NewPartnerOnboardingConsumer(brokers, "late-application", nil, quiet),
 	}
 	rec := &seen{}
 	types := make([]string, len(consumers))

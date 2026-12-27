@@ -12,8 +12,9 @@ import (
 )
 
 // syncWriterBatchTimeout is the relay writer's BatchTimeout. kafka-go's
-// default (1s) caps a relay sending one row per call at ~1 event/s; 10ms
-// keeps writes batched under load while flushing a lone event at once.
+// default (1s) caps a relay sending one row per call at ~1 event/s. The writer
+// also sets BatchSize 1: the relay writes one row per WriteMessages call, so a
+// larger batch never fills and every row would wait out this timeout.
 const syncWriterBatchTimeout = 10 * time.Millisecond
 
 // syncWriterRequiredAcks makes every write wait for the broker's
@@ -43,6 +44,7 @@ func NewRelaySink(brokers []string) *RelaySink {
 		Addr:                   segmentio.TCP(brokers...),
 		Balancer:               &segmentio.Hash{},
 		BatchTimeout:           syncWriterBatchTimeout,
+		BatchSize:              1,
 		RequiredAcks:           syncWriterRequiredAcks,
 		AllowAutoTopicCreation: true,
 	})

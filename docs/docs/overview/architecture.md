@@ -144,7 +144,8 @@ fleet's single broker; this service produces to `retailnetwork.vendor-connectivi
 and `retailnetwork.vendor-connectivity.analytics`, consumes
 `retailnetwork.node-topology.events`, `retailnetwork.offer-availability.events` (two consumer
 groups), `retailnetwork.order-sourcing.events`, `retailnetwork.seller-inbound.events` and
-`retailnetwork.customer-returns.events`, and
+`retailnetwork.customer-returns.events` and
+`retailnetwork.partner-onboarding.events`, and
 dead-letters to `<topic>.dlq`. It never creates a topic through an admin API: the broker
 auto-creates each on first write (`AllowAutoTopicCreation`), each consumer waits for its topic to exist
 before joining its group ([ADR 0018](/docs/adr/0018-consumers-wait-for-their-topics-before-joining)), and `/readyz` does not wait for any topic.
