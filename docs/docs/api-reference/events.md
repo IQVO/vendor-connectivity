@@ -61,10 +61,10 @@ See [Integration](/docs/ecosystem/integration).
 
 ## Consumed
 
-Fourteen types from four producers, each deduplicated on the CloudEvents `id` in
+The types below, each deduplicated on the CloudEvents `id` in
 `processed_events`, dispatched on the full `type`, decoded tolerantly (unknown fields ignored)
 and dead-lettered to `<topic>.dlq` when they cannot be applied. Source:
-`internal/adapters/inbound/kafka/consumers.go` and `inbound_consumers.go`.
+`internal/adapters/inbound/kafka/consumers.go`, `inbound_consumers.go`, `returns_consumers.go` and `partner_consumers.go`.
 
 | Producer and topic | Type | Fields relied on |
 | --- | --- | --- |
@@ -80,6 +80,7 @@ and dead-lettered to `<topic>.dlq` when they cannot be applied. Source:
 | seller-inbound, `retailnetwork.seller-inbound.events` | `com.retailnetwork.partner.seller-inbound.inboundshipment.InboundShipmentLabelled` | `shipmentId`, `planId`, `sellerId`, `nodeId`, `cartons[]` (SSCC, parent, kind, contents, weight, dimensions), `labelledAt` |
 | same | `...inboundshipment.InboundShipmentShipped` | `shipmentId`, `planId`, `sellerId`, `nodeId`, `shippedAt` |
 | same | `...inboundshipment.InboundShipmentReceived` | `shipmentId`, `sellerId`, `nodeId`, `status`, `receivedAt` |
+| partner-onboarding, `retailnetwork.partner-onboarding.events` | `com.retailnetwork.partner.partner-onboarding.partnerapplication.PartnerApplicationApproved` | `partnerId`, `legalName`, `lanes`, `ackWindowMinutes` (ADR 0020) |
 
 Failure handling per message is described on [Integration](/docs/ecosystem/integration) and
 [Troubleshooting](/docs/operations/troubleshooting).

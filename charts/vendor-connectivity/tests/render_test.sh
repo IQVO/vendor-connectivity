@@ -14,8 +14,9 @@ release=vendor-connectivity
 api_go=($(ls "$repo_dir"/cmd/api/*.go | grep -v -E '_test\.go$|/telemetry\.go$'))
 
 # Dummy values, no password: the chart refuses to render without a database
-# source, Kafka brokers, the five consumer groups and the four neighbour URLs.
-# None is ever dialled.
+# source, Kafka brokers, the six consumer groups without a default and the four
+# neighbour URLs. None is ever dialled. applicationConsumerGroup is left out on
+# purpose: its default must render (existing values files do not set it).
 groups=(nodeConsumerGroup:vendor-connectivity-node
   listingConsumerGroup:vendor-connectivity-listing
   sourcingConsumerGroup:vendor-connectivity-sourcing
@@ -76,7 +77,7 @@ slice_env() { # slice_env <go slice variable>
 # shellcheck disable=SC2207
 api_vars=($( { literal_env; slice_env consumerGroups; slice_env neighbourURLs; } | sort -u))
 (( ${#api_vars[@]} >= 20 )) || fail "found only ${#api_vars[@]} env names in cmd/api; the scan is looking in the wrong place"
-(( $(slice_env consumerGroups | wc -l) == 6 )) || fail "expected 6 consumer groups in cmd/api, found $(slice_env consumerGroups | wc -l)"
+(( $(slice_env consumerGroups | wc -l) == 7 )) || fail "expected 7 consumer groups in cmd/api, found $(slice_env consumerGroups | wc -l)"
 (( $(slice_env neighbourURLs | wc -l) == 4 )) || fail "expected 4 neighbour URLs in cmd/api, found $(slice_env neighbourURLs | wc -l)"
 full_deployment="$(helm template "$release" "$chart_dir" "${base[@]}" "${everything[@]}" --show-only templates/deployment.yaml)"
 full_configmap="$(helm template "$release" "$chart_dir" "${base[@]}" "${everything[@]}" --show-only templates/configmap.yaml)"
@@ -106,11 +107,18 @@ for kv in 'KAFKA_BROKERS=kafka.example.invalid:9092' 'EVENT_PUBLISHER=kafka' \
   'SOURCING_CONSUMER_GROUP=vendor-connectivity-sourcing' 'INBOUND_CONSUMER_GROUP=vendor-connectivity-inbound' \
   'PACKAGING_CONSUMER_GROUP=vendor-connectivity-packaging' \
   'CUSTOMER_RETURNS_CONSUMER_GROUP=vendor-connectivity-customer-returns' \
+  'APPLICATION_CONSUMER_GROUP=vendor-connectivity-application' \
   'NODE_TOPOLOGY_URL=http://node-topology.example.invalid' 'OFFER_AVAILABILITY_URL=http://offer-availability.example.invalid' \
   'SHIPPING_AND_TRACKING_URL=http://shipping-and-tracking.example.invalid' 'NODE_PERFORMANCE_URL=http://node-performance.example.invalid'; do
   [[ "$(env_value "$api_deployment" "${kv%%=*}")" == "${kv#*=}" ]] || fail "the api Deployment does not render $kv"
   grep -q "^  ${kv%%=*}: \"${kv#*=}\"" <<<"$configmap" || fail "the ConfigMap does not carry $kv"
 done
+# The partner-application group has a default, can be overridden and may not be emptied.
+overridden="$(helm template "$release" "$chart_dir" "${base[@]}" --set config.applicationConsumerGroup=vc-other --show-only templates/configmap.yaml)"
+grep -q '^  APPLICATION_CONSUMER_GROUP: "vc-other"' <<<"$overridden" || fail "config.applicationConsumerGroup cannot be overridden"
+if helm template "$release" "$chart_dir" "${base[@]}" --set config.applicationConsumerGroup= >/dev/null 2>&1; then
+  fail "an empty config.applicationConsumerGroup must be refused"
+fi
 # Optional values are absent by default (the binary's own defaults apply) and rendered when set.
 for var in TX_PROCESSING_DELAY TX_FAILURE_RATE PO_REDELIVERY_RATE RATE_LIMIT_RPS SUBMISSION_POLL_INTERVAL \
   EXPIRY_SWEEP_INTERVAL OUTBOX_RELAY_INTERVAL SHUTDOWN_DRAIN_DELAY; do
