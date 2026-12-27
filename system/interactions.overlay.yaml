@@ -470,7 +470,7 @@ subscriptions:
   - id: consume-partner-onboarding-receive-partner-onboarding-events
     operation:
       asset: partner-onboarding/asyncapi
-      id: publishPartnerOnboardingEvents
+      id: publishPartnerApplicationEvents
       consumerOperation: receivePartnerOnboardingEvents
       event:
         channel: retailnetwork.partner-onboarding.events
