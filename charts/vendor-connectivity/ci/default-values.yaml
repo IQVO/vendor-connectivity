@@ -11,6 +11,7 @@ config:
   inboundConsumerGroup: "vendor-connectivity-inbound"
   packagingConsumerGroup: "vendor-connectivity-packaging"
   customerReturnsConsumerGroup: "vendor-connectivity-customer-returns"
+  applicationConsumerGroup: "vendor-connectivity-application"
   nodeTopologyUrl: "http://node-topology.example.invalid"
   offerAvailabilityUrl: "http://offer-availability.example.invalid"
   shippingAndTrackingUrl: "http://shipping-and-tracking.example.invalid"

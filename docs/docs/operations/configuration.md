@@ -38,6 +38,8 @@ Source: `cmd/api/main.go` (`loadRuntime`, `parseSettings`, `run`), `cmd/api/tele
 | `SOURCING_CONSUMER_GROUP` | none | **yes** | Group id of the order-sourcing consumer. |
 | `INBOUND_CONSUMER_GROUP` | none | **yes** | Group id of the seller-inbound shipment consumer ([ADR 0005](/docs/adr/0005-inbound-shipments-receipts-and-catalog-packaging)). |
 | `PACKAGING_CONSUMER_GROUP` | none | **yes** | Group id of the catalogue-packaging consumer (offer-availability topic, ADR 0005). |
+| `CUSTOMER_RETURNS_CONSUMER_GROUP` | none | **yes** | Group id of the customer-returns consumer (ADR 0014). |
+| `APPLICATION_CONSUMER_GROUP` | none (chart: `vendor-connectivity-application`) | **yes** | Group id of the partner-onboarding consumer ([ADR 0020](/docs/adr/0020-onboard-the-vendor-from-an-approved-partner-application)). |
 | `NODE_TOPOLOGY_URL` | none | **yes** | Base URL of node-topology (node registration, operational profiles). Missing = boot error `NODE_TOPOLOGY_URL is required: the in-organization call it names has no default`. |
 | `OFFER_AVAILABILITY_URL` | none | **yes** | Base URL of offer-availability (inventory feeds). |
 | `SHIPPING_AND_TRACKING_URL` | none | **yes** | Base URL of shipping-and-tracking (labels). |
@@ -64,7 +66,7 @@ returned), for example with an empty environment:
 DATABASE_URL is required: this context runs on real Postgres, there is no in-memory mode
 ```
 
-With the mandatory variables set, the five consumers, the three loops and the outbox
+With the mandatory variables set, the seven consumers, the three loops and the outbox
 relay all start; nothing is switched off by configuration.
 
 ## `cmd/mcp`
@@ -135,7 +137,7 @@ topic on first write, and a consumer waits for a consumed topic that does not ex
 | Submission attempts | a submission may end 5 passes without an outcome (an outage, or a refusal the callee releases for a retry, ADR 0016) before it fails with `ErrUpstreamUnavailable` (or with the refusal's own `Err...` code); page size 50 (max 200); processed submissions kept 30 days | `internal/application/usecases/service.go` |
 | `Idempotency-Key` replay window | 24 h | `internal/adapters/inbound/http/idempotency.go` (`IdempotencyTTL`) |
 | Topics produced | `retailnetwork.vendor-connectivity.events`, `retailnetwork.vendor-connectivity.analytics` | `internal/adapters/outbound/kafka/encoder.go` |
-| Topics consumed | `retailnetwork.node-topology.events`, `retailnetwork.offer-availability.events`, `retailnetwork.order-sourcing.events`, `retailnetwork.seller-inbound.events`, `retailnetwork.customer-returns.events` | `internal/adapters/inbound/kafka/consumers.go`, `inbound_consumers.go`, `returns_consumers.go` |
+| Topics consumed | `retailnetwork.node-topology.events`, `retailnetwork.offer-availability.events`, `retailnetwork.order-sourcing.events`, `retailnetwork.seller-inbound.events`, `retailnetwork.customer-returns.events`, `retailnetwork.partner-onboarding.events` | `internal/adapters/inbound/kafka/consumers.go`, `inbound_consumers.go`, `returns_consumers.go`, `partner_consumers.go` |
 | Dead-letter topic | `<topic>.dlq` | `internal/adapters/inbound/kafka/deadletter.go` |
 
 ## What is deliberately absent

@@ -129,6 +129,7 @@ func InitializeScenario(sc *godog.ScenarioContext) {
 	registerCancelRequest(sc, w)
 	registerInbound(sc, w)
 	registerRules(sc, w)
+	registerPartner(sc, w)
 }
 
 // --- helpers -----------------------------------------------------------------

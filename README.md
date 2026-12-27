@@ -100,7 +100,7 @@ Published as CloudEvents 1.0 structured JSON, type `com.retailnetwork.partner.ve
 
 Delivery is at-least-once with a stable event id (transactional outbox).
 
-**Consumed** (13 types from four producers over five consumer groups,
+**Consumed** (six producers over seven consumer groups,
 idempotent on the CloudEvents id, dead-lettered to `<topic>.dlq`):
 
 | Topic | Events |
@@ -109,16 +109,18 @@ idempotent on the CloudEvents id, dead-lettered to `<topic>.dlq`):
 | `retailnetwork.offer-availability.events` | `ListingCreated` (listings consumer); `CatalogItemPackagingDeclared`, `CatalogItemPackLevelRetired` (packaging consumer) |
 | `retailnetwork.seller-inbound.events` | `InboundShipmentLabelled`, `InboundShipmentShipped`, `InboundShipmentReceived` |
 | `retailnetwork.customer-returns.events` | `ReturnAuthorized`, `ReturnLabelIssued`, `ReturnCancelled` |
+| `retailnetwork.partner-onboarding.events` | `PartnerApplicationApproved` (onboards the vendor account when the `VENDOR` lane is asked for, ADR 0020) |
 | `retailnetwork.order-sourcing.events` | `FulfillmentReleasedToNode`, `FulfillmentCancelled`, `FulfillmentReleaseWithdrawn` |
 
 ## Running it
 
-Real PostgreSQL and Kafka only. `DATABASE_URL`, `KAFKA_BROKERS`, the five `*_CONSUMER_GROUP` ids and the four neighbour base URLs are mandatory (a boot error names the missing variable); the embedded migrations run at boot, the outbox relay and the consumers are always on.
+Real PostgreSQL and Kafka only. `DATABASE_URL`, `KAFKA_BROKERS`, the `*_CONSUMER_GROUP` ids and the four neighbour base URLs are mandatory (a boot error names the missing variable); the embedded migrations run at boot, the outbox relay and the consumers are always on.
 
 ```sh
 export DATABASE_URL=postgres://user:***@localhost:5432/vendor_connectivity?sslmode=disable
 export KAFKA_BROKERS=localhost:29092   # whatever your broker advertises
 export NODE_CONSUMER_GROUP=vendor-connectivity-node LISTING_CONSUMER_GROUP=vendor-connectivity-listing SOURCING_CONSUMER_GROUP=vendor-connectivity-sourcing INBOUND_CONSUMER_GROUP=vendor-connectivity-inbound PACKAGING_CONSUMER_GROUP=vendor-connectivity-packaging
+export CUSTOMER_RETURNS_CONSUMER_GROUP=vendor-connectivity-customer-returns APPLICATION_CONSUMER_GROUP=vendor-connectivity-application
 export NODE_TOPOLOGY_URL=http://localhost:8081 OFFER_AVAILABILITY_URL=http://localhost:8082 SHIPPING_AND_TRACKING_URL=http://localhost:8083 NODE_PERFORMANCE_URL=http://localhost:8084
 go run ./cmd/api                       # listens on :8080 (HTTP_ADDR)
 ```
@@ -131,6 +133,7 @@ go run ./cmd/api                       # listens on :8080 (HTTP_ADDR)
 | `MIGRATIONS_DATABASE_URL` | `DATABASE_URL` | Direct DSN for the boot migrations (golang-migrate holds a session advisory lock, which breaks behind a transaction-pooling proxy) |
 | `KAFKA_BROKERS` | **required** | Comma-separated `host:port` list (relay, consumers and `/readyz`) |
 | `NODE_CONSUMER_GROUP` … `PACKAGING_CONSUMER_GROUP` | **required** | Stable group ids of the node-topology, offer-availability (listings), order-sourcing, seller-inbound (shipments) and offer-availability (packaging) consumers |
+| `CUSTOMER_RETURNS_CONSUMER_GROUP`, `APPLICATION_CONSUMER_GROUP` | **required** | Stable group ids of the customer-returns and partner-onboarding consumers |
 | `NODE_TOPOLOGY_URL`, `OFFER_AVAILABILITY_URL`, `SHIPPING_AND_TRACKING_URL`, `NODE_PERFORMANCE_URL` | **required** | Base URLs of the four synchronous in-org calls (ADR 0002 A24) |
 | `EVENT_PUBLISHER` | `kafka` | Only `kafka` is accepted; any other value is a boot error |
 | `HTTP_ADDR` | `:8080` | Listen address |

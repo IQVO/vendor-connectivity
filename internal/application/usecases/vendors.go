@@ -25,26 +25,32 @@ func (s *Service) OnboardVendor(ctx context.Context, in requests.OnboardVendor) 
 	var out views.VendorAccount
 	created := false
 	err := s.atomically(ctx, func(ctx context.Context) error {
-		created = false
-		existing, err := s.d.Vendors.Get(ctx, vendor.ID(in.VendorID))
-		if err == nil {
-			out = vendorView(existing)
-			return nil
-		}
-		if !errors.Is(err, ports.ErrNotFound) {
-			return err
-		}
-		a, evs, err := vendor.Onboard(vendor.NewAccount{ID: vendor.ID(in.VendorID), Name: in.Name, AckWindowMinutes: in.AckWindowMinutes}, s.d.Clock.Now())
-		if err != nil {
-			return err
-		}
-		if err := s.saveVendor(ctx, a, evs); err != nil {
-			return err
-		}
-		out, created = vendorView(a), true
-		return nil
+		var err error
+		out, created, err = s.onboardIfAbsent(ctx, in)
+		return err
 	})
 	return out, created && err == nil, err
+}
+
+// onboardIfAbsent is the onboarding step inside the caller's unit of work: it
+// returns the existing account with created false, or saves a new ACTIVE one
+// and appends VendorOnboarded.
+func (s *Service) onboardIfAbsent(ctx context.Context, in requests.OnboardVendor) (views.VendorAccount, bool, error) {
+	existing, err := s.d.Vendors.Get(ctx, vendor.ID(in.VendorID))
+	if err == nil {
+		return vendorView(existing), false, nil
+	}
+	if !errors.Is(err, ports.ErrNotFound) {
+		return views.VendorAccount{}, false, err
+	}
+	a, evs, err := vendor.Onboard(vendor.NewAccount{ID: vendor.ID(in.VendorID), Name: in.Name, AckWindowMinutes: in.AckWindowMinutes}, s.d.Clock.Now())
+	if err != nil {
+		return views.VendorAccount{}, false, err
+	}
+	if err := s.saveVendor(ctx, a, evs); err != nil {
+		return views.VendorAccount{}, false, err
+	}
+	return vendorView(a), true, nil
 }
 
 func (s *Service) saveVendor(ctx context.Context, a *vendor.Account, evs []shared.Event) error {

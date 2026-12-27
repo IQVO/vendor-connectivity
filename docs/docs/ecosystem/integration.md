@@ -30,6 +30,7 @@ flowchart LR
     NT["node-topology"]
     OA["offer-availability"]
     SI["seller-inbound"]
+    PO["partner-onboarding"]
     ST["shipping-and-tracking"]
     NP["node-performance"]
     VC["vendor-connectivity"]
@@ -39,6 +40,7 @@ flowchart LR
     NT -- "5 node events" --> VC
     OA -- "ListingCreated, 2 packaging events" --> VC
     SI -- "3 shipment events" --> VC
+    PO -- "PartnerApplicationApproved" --> VC
     VC -- "POST /nodes, PUT operational-profile" --> NT
     VC -- "POST /inventory-feeds" --> OA
     VC -- "POST /labels" --> ST
@@ -60,7 +62,7 @@ topic does not exist: it is dotted because no repository reads it.
 
 ## Upstream: events this context consumes
 
-Five consumers in `cmd/api`, each with its own stable consumer group, an inbox
+Seven consumers in `cmd/api`, each with its own stable consumer group, an inbox
 (`processed_events`), a dead-letter topic `<topic>.dlq` and tolerant decoding (unknown fields
 ignored; any other type on the topic is ignored).
 
@@ -75,6 +77,7 @@ ignored; any other type on the topic is ignored).
 | order-sourcing | same | `...assignment.FulfillmentReleaseWithdrawn` | Cancel the `ISSUED` order of that exact release (a dissolved consolidation, ADR 0013) | same |
 | seller-inbound | `retailnetwork.seller-inbound.events` | `com.retailnetwork.partner.seller-inbound.inboundshipment.InboundShipmentLabelled`, `InboundShipmentShipped`, `InboundShipmentReceived` | Maintain `inbound_shipments` | `INBOUND_CONSUMER_GROUP` |
 | customer-returns | `retailnetwork.customer-returns.events` | `com.retailnetwork.commerce.customer-returns.returnauthorization.ReturnAuthorized`, `ReturnLabelIssued`, `ReturnCancelled` | Maintain `vendor_return_advices` | `CUSTOMER_RETURNS_CONSUMER_GROUP` |
+| partner-onboarding | `retailnetwork.partner-onboarding.events` | `com.retailnetwork.partner.partner-onboarding.partnerapplication.PartnerApplicationApproved` | Onboard the vendor account for the `VENDOR` lane; an existing one is left unchanged ([ADR 0020](/docs/adr/0020-onboard-the-vendor-from-an-approved-partner-application)) | `APPLICATION_CONSUMER_GROUP` |
 | offer-availability | `retailnetwork.offer-availability.events` (second group) | `com.retailnetwork.partner.offer-availability.catalogitem.CatalogItemPackagingDeclared`, `CatalogItemPackLevelRetired`; the `commerce` tier spelling of the same two types is accepted too | Maintain `catalog_packaging` | `PACKAGING_CONSUMER_GROUP` |
 
 Failure behaviour (`internal/adapters/inbound/kafka/kafka.go`, `consumer.go`, `deadletter.go`):
@@ -90,7 +93,8 @@ Failure behaviour (`internal/adapters/inbound/kafka/kafka.go`, `consumer.go`, `d
 - Replays are safe: effects are idempotent on the CloudEvents `id`.
 
 **Status.** Built. Verified for order-sourcing, node-topology, offer-availability and
-seller-inbound as producers of these topics. The packaging types are the least pinned: the
+seller-inbound as producers of these topics. partner-onboarding was being built when its consumer was: that
+edge is Built here and not verified against the producer. The packaging types are the least pinned: the
 producer's tier segment is not fixed yet, which is why both spellings are accepted
 ([ADR 0005](/docs/adr/0005-inbound-shipments-receipts-and-catalog-packaging)).
 

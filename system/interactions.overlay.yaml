@@ -31,6 +31,7 @@ interactions:
       useCase: Service
       triggers:
         - { kind: api, via: rest, ref: onboardVendor, actor: "human:network-partner-manager" }
+        - { kind: event, ref: com.retailnetwork.partner.partner-onboarding.partnerapplication.PartnerApplicationApproved, actor: system }
       purpose: Announce that a VendorAccount was onboarded ACTIVE with its acknowledgement window.
       criticality: best-effort
       onFailure: outbox-retry
@@ -465,6 +466,21 @@ interactions:
       onFailure: the read fails with an upstream error and the vendor sees no scorecard; a 404 becomes not-found
 
 subscriptions:
+
+  - id: consume-partner-onboarding-receive-partner-onboarding-events
+    operation:
+      asset: partner-onboarding/asyncapi
+      id: publishPartnerOnboardingEvents
+      consumerOperation: receivePartnerOnboardingEvents
+      event:
+        channel: retailnetwork.partner-onboarding.events
+        types:
+          - com.retailnetwork.partner.partner-onboarding.partnerapplication.PartnerApplicationApproved
+    business:
+      capability: vendor.account
+      process: vendor-onboarding
+      useCases: [Service]
+      purpose: Onboard the vendor account of an approved partner application with the VENDOR lane (Service.OnPartnerApproved, ADR 0020).
 
   - id: consume-node-topology-receive-node-topology-events
     operation:
