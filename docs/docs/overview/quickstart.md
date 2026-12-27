@@ -108,7 +108,7 @@ consumers and loops, stops the relay and closes the pool.
 
 Every write needs an `Idempotency-Key` header, there is no authentication, and a vendor names itself with
 `vendorId` (body of a write, query parameter of a read). Replace the host with
-`localhost:8000/api/retail-network/vendor-connectivity` to go through Kong.
+`localhost:8000/api/vendor-connectivity` to go through Kong.
 
 ```bash
 BASE=http://127.0.0.1:18080
