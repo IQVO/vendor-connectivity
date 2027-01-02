@@ -111,19 +111,20 @@ func TestInvalidApprovalsAreDeadLetteredAtOnce(t *testing.T) {
 	}
 }
 
-// TestPartnerIDContractAgainstTheDomainID records what this context accepts of
-// the partnerId pattern partner-onboarding declares (ADR 0020): everything
-// except an id that starts with a punctuation mark, which the domain's id
-// grammar refuses, so the approval is dead-lettered, never silently dropped.
+// TestPartnerIDContractAgainstTheDomainID records that this context accepts
+// every partnerId of the pattern partner-onboarding declares (ADR 0020). An id
+// that starts with a punctuation mark is outside that pattern and the domain's
+// id grammar refuses it, so the approval is dead-lettered, never silently
+// dropped.
 func TestPartnerIDContractAgainstTheDomainID(t *testing.T) {
-	contract := regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
+	contract := regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 	sixtyFour := "a123456789012345678901234567890123456789012345678901234567890123"
 	for id, accepted := range map[string]bool{
 		"a": true, "Z9": true, "acme.co_north-1": true, "a-": true, "a.": true, sixtyFour: true,
 		".acme": false, "_acme": false, "-acme": false,
 	} {
-		if !contract.MatchString(id) {
-			t.Fatalf("%q is not a contract partnerId", id)
+		if got := contract.MatchString(id); got != accepted {
+			t.Fatalf("%q: matches the contract = %v, want %v", id, got, accepted)
 		}
 		f := newFixture(t)
 		err := partners(f).HandleMessage(t.Context(), approved("pa-id", approval(id, []string{"VENDOR"}, 60)))

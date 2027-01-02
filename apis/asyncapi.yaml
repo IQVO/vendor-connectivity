@@ -2266,8 +2266,8 @@ components:
                 description: Not relied on.
               partnerId:
                 type: string
-                pattern: ^[A-Za-z0-9._-]{1,64}$
-                description: 'The vendorId of the account. This context additionally requires it to start with a letter or a digit (ADR 0020).'
+                pattern: ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$
+                description: 'The vendorId of the account (ADR 0020).'
               legalName:
                 type: string
                 maxLength: 120

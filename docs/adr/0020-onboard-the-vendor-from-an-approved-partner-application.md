@@ -44,13 +44,11 @@ group values, so values files written before this consumer keep rendering. The b
 
 ## Consequences
 
-- **The two id grammars differ.** partner-onboarding declares `partnerId` as `^[A-Za-z0-9._-]{1,64}$`. This
-  context's ids (`shared.ValidID`) must also start with a letter or a digit. An approved application whose
-  `partnerId` starts with `.`, `_` or `-` is dead-lettered here: the application reads `APPROVED` there and no
-  vendor account exists. The fix is either the producer requiring a leading letter or digit, or this context
-  widening its id grammar (which also governs every other aggregate id); it is not decided here.
-  `TestPartnerIDContractAgainstTheDomainID` states the current behaviour. This context also accepts `:`, which the
-  producer never sends.
+- **Every `partnerId` of the producer is a valid id here.** partner-onboarding requires
+  `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`, so an id starts with a letter or a digit, as this context's ids
+  (`shared.ValidID`) do. An id that starts with `.`, `_` or `-` breaks the contract and is still dead-lettered
+  here. `TestPartnerIDContractAgainstTheDomainID` states this. This context also accepts `:`, which the producer
+  never sends.
 - A `legalName` with a control character inside it is refused here the same way.
 - The contract copy in `apis/asyncapi.yaml` is hand-restated. When `IQVO/partner-onboarding` has
   `apis/asyncapi.yaml` on develop, compare it and register the copy this repo depends on in
